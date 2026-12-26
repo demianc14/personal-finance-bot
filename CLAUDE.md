@@ -185,7 +185,7 @@ deshacer:
   renombran: ver `docs/decisiones.md`.
 - **Entra la conciliación de estados de cuenta** (Fase G de `ROADMAP.md`), con
   SQL y un dashboard de Power BI. Es la prioridad del repo después de las
-  tareas 1 a 3 del roadmap.
+  tareas 1 a 3 del roadmap (cambiado el 26-dic: ver arriba).
 - **La Fase F (tool use, consultas con LLM) sale de este repo.** RAG y agentes
   van al proyecto del asistente académico, para que cada repo muestre algo
   distinto.

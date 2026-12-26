@@ -242,6 +242,12 @@ export function cuerpo(estado, opciones) {
   return { ...campos, bolsillo };
 }
 
+/**
+ * Si la confirmación dice "Qué". En uno nuevo sin descripción repetiría la categoría;
+ * al editar va siempre, porque puede cambiar la que estaba guardada.
+ */
+export const diceQue = ({ descripcion, reemplaza }) => reemplaza !== null || descripcion.trim() !== "";
+
 /** Lo que se revisó, con el "Sí, guardar" de la persona y, si es una edición, a cuál reemplaza. */
 export function paraGuardar(campos, { reemplaza }) {
   return { ...campos, confirmado: true, reemplaza };

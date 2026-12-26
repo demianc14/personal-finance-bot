@@ -2,7 +2,7 @@
 
 import { nuevo } from "./flujo.mjs";
 import {
-  aviso, centavos, fondoAlFinal, humano, leyenda, mes, monto, nivel, plazo, queda, usd,
+  aviso, centavos, fondoAlFinal, humano, leyenda, mes, monto, nivel, numeroGrande, plazo, usd,
 } from "./logica.mjs";
 import { barra, boton, crecer, el, numero, pedir } from "./piezas.mjs";
 
@@ -51,7 +51,7 @@ function mostrarSueldo(ctx, datos) {
   const cabeza = el("div", "cabeza");
   cabeza.append(
     saludo(ctx),
-    numero("strong", "total", usd(queda(datos))),
+    numero("strong", "total", numeroGrande(datos)),
     el("p", "", leyenda(datos)),
   );
 

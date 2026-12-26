@@ -1,7 +1,7 @@
 // El final de anotar: el detalle, la confirmación y lo guardado. Cada vista recibe el
 // `camino` (ver `camino.mjs`) y devuelve su nodo.
 
-import { cuerpo, diaMarcado, esIngreso, nuevo, paraGuardar, puedeSerDelFondo } from "./flujo.mjs";
+import { cuerpo, diaMarcado, diceQue, esIngreso, nuevo, paraGuardar, puedeSerDelFondo } from "./flujo.mjs";
 import { conDetalle, fechaLarga, humano, monto, SE_REPARTE, SIN_BOLSILLO, sinEmoji } from "./logica.mjs";
 import { avisar, aviso, boton, el, fila, numero, vibrar } from "./piezas.mjs";
 import { alFallar, unaVez } from "./red.mjs";
@@ -170,7 +170,7 @@ export function verConfirmar(camino) {
   );
 
   const filas = el("dl", "filas");
-  if (estado.descripcion.trim()) fila(filas, "Qué", movimiento.descripcion);
+  if (diceQue(estado)) fila(filas, "Qué", movimiento.descripcion);
   fila(filas, "Categoría", conDetalle(movimiento));
   // La fecha revisada no se mueve; si cambia el día, deja de llamarse "Hoy".
   const fecha = fila(filas, "Fecha", fechaLarga(movimiento.fecha, opciones.hoy));

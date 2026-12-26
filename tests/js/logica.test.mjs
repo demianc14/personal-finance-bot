@@ -3,8 +3,8 @@ import { test } from "node:test";
 
 import {
   aviso, centavos, conDetalle, conSigno, deDonde, dondeSeAnoto, efecto, enLista, escrito, fechaDe,
-  fechaLarga, fondoAlFinal, historial, humano, leyenda, mes, nivel, plazo, POR_LISTA, queda, resumen, sinEmoji, tecla,
-  tituloDeDia, usd, veredicto,
+  fechaLarga, fondoAlFinal, historial, humano, leyenda, mes, nivel, numeroGrande, plazo, POR_LISTA, queda, resumen, sinEmoji,
+  tecla, tituloDeDia, usd, veredicto,
 } from "../../src/family_expense_bot/app/static/logica.mjs";
 
 test("montos", () => {
@@ -84,9 +84,23 @@ test("fechas", () => {
 });
 
 test("de dónde sale lo que queda", () => {
-  assert.equal(leyenda({ ingreso: "1200.00", ingreso_extra: "0.00" }), "te quedan de tu sueldo de $1,200");
+  const mes = { bolsillos: [], sin_bolsillo: "0.00" };
+  assert.equal(leyenda({ ...mes, ingreso: "1200.00", ingreso_extra: "0.00" }), "te quedan de tu sueldo de $1,200");
   // `ingreso` ya trae sumado lo extra.
-  assert.equal(leyenda({ ingreso: "1350.00", ingreso_extra: "150.00" }), "te quedan de $1,350, con $150 extra");
+  assert.equal(leyenda({ ...mes, ingreso: "1350.00", ingreso_extra: "150.00" }), "te quedan de $1,350, con $150 extra");
+});
+
+test("por debajo de cero ya no queda: se gastó de más", () => {
+  const dice = (disponible, ingreso_extra = "0.00") => {
+    const datos = {
+      ingreso: "1350.00", ingreso_extra, bolsillos: [{ se_gasta: true, disponible }], sin_bolsillo: "0.00",
+    };
+    return [numeroGrande(datos), leyenda(datos)];
+  };
+  assert.deepEqual(dice("0.01"), ["$0.01", "te quedan de tu sueldo de $1,350"]);
+  assert.deepEqual(dice("0.00"), ["$0", "te quedan de tu sueldo de $1,350"]);
+  assert.deepEqual(dice("-0.01"), ["$0.01", "gastaste de más"]);
+  assert.deepEqual(dice("-1234.50", "150.00"), ["$1,234.50", "gastaste de más"]);
 });
 
 test("para cuántos días alcanza", () => {
@@ -217,7 +231,7 @@ test("el historial junta gastos e ingresos por día, lo más nuevo primero", () 
 });
 
 const llena = (fecha) => Array.from({ length: POR_LISTA }, (_, i) => mov(i + 1, fecha));
-const FALTAN = (que) => `De aquí hacia atrás pueden faltar ${que}: solo se ven los últimos ${POR_LISTA}.`;
+const FALTAN = (que) => `Desde este día hacia atrás pueden faltar ${que}: solo se ven los últimos ${POR_LISTA}.`;
 
 test("con una lista cortada, el historial dice desde dónde pueden faltar", () => {
   const ingresos = [mov(2, "2026-10-20"), mov(1, "2026-08-01")];

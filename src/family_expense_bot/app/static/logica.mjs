@@ -96,8 +96,13 @@ export function nivel({ asignado, disponible }) {
   return Math.min(100, Math.max(0, Math.round((centavos(disponible) * 100) / total)));
 }
 
+/** El número de Mi sueldo, sin signo como en un bolsillo: si es de más, lo dice `leyenda`. */
+export const numeroGrande = (datos) => usd(Math.abs(queda(datos)));
+
 /** Lo que va debajo del número grande de Mi sueldo. `ingreso` ya trae sumado lo extra. */
-export function leyenda({ ingreso, ingreso_extra: extra }) {
+export function leyenda(datos) {
+  if (queda(datos) < 0) return "gastaste de más";
+  const { ingreso, ingreso_extra: extra } = datos;
   const total = usd(centavos(ingreso));
   return centavos(extra) > 0
     ? `te quedan de ${total}, con ${usd(centavos(extra))} extra`
@@ -180,7 +185,7 @@ export function historial(gastos, ingresos) {
     .filter(([, lista]) => lista.length >= POR_LISTA)
     .map(([nombre, lista]) => ({
       fecha: lista.map((m) => m.fecha).sort()[0],
-      aviso: `De aquí hacia atrás pueden faltar ${nombre}: solo se ven los últimos ${POR_LISTA}.`,
+      aviso: `Desde este día hacia atrás pueden faltar ${nombre}: solo se ven los últimos ${POR_LISTA}.`,
     }));
   return [...dias.keys()].sort().reverse().flatMap((fecha) => [
     { fecha, movimientos: dias.get(fecha) },

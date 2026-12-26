@@ -24,7 +24,8 @@ mismo bot. Abajo tiene un menú con cuatro botones:
   texto libre, **no pasa por el LLM** ni gasta cuota. No guarda nada. Si el
   bolsillo no alcanza pero el fondo sí, ofrece probar con el fondo.
 - **+ (Anotar):** un paso por pantalla: de dónde sale, la categoría, el monto y el
-  detalle. Mientras se escribe el monto se ve cuánto quedaría en el bolsillo.
+  detalle. Mientras se escribe el monto se ve cuánto quedaría en el bolsillo,
+  salvo al editar o si la fecha es de otro mes: ahí no sería exacto.
   Después vienen "Revisar" y "Sí, guardar". La **subcategoría** es opcional
   ("Tipti" dentro de Alimentación), y la app sugiere las que ya usaste en esa
   categoría. **Otros** pide de qué bolsillo sale. Si el gasto hace cruzar el
@@ -33,7 +34,8 @@ mismo bot. Abajo tiene un menú con cuatro botones:
 - **Historial:** tus últimos 60 gastos y 60 ingresos, juntos y agrupados por
   día. Los ingresos llevan un "+". Si una de las dos listas llega llena, dice
   desde dónde pueden faltar. Al tocar un movimiento se ve completo, y desde ahí
-  se **edita** o se **borra**.
+  se **edita** o se **borra**. Un gasto cuya categoría ya no está activa solo se
+  puede borrar.
 
 **Qué dice el número grande.** Suma lo que queda en los bolsillos que se gastan
 (Necesarios, Lujos y Fondo personal) y resta los gastos sin bolsillo, como la
@@ -264,6 +266,9 @@ Limitaciones:
   cambia ninguna regla del presupuesto, así que la paridad no se toca.
 - **El historial muestra los últimos 60 gastos y los últimos 60 ingresos**, sin
   filtro por mes ni búsqueda.
+- **Muestra menos números que la app anterior.** Ya no están el total gastado de
+  cada bolsillo, cuántos gastos tiene ni su porcentaje del ingreso, ni en qué día
+  del mes vas ("día 20 de 31"). El gastado y el porcentaje siguen en `/presupuesto`.
 - **No hay tema oscuro.** La app se ve clara aunque Telegram esté en oscuro.
 - **Editar crea un gasto nuevo**, con `origen = formulario` aunque el original
   haya entrado por el chat. El reporte de calidad no cambia hacia atrás: la

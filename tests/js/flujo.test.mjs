@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  atras, avanzar, casillas, cuerpo, destino, diaMarcado, editar, efectoDelMonto, grupos, nuevo, paraGuardar,
-  puedeSerDelFondo,
+  atras, avanzar, casillas, cuerpo, destino, diaMarcado, diceQue, editar, efectoDelMonto, grupos, nuevo,
+  paraGuardar, puedeSerDelFondo,
 } from "../../src/family_expense_bot/app/static/flujo.mjs";
 
 // Con la forma de /api/opciones; datos inventados.
@@ -162,6 +162,17 @@ test("una descripción que salió sola se vuelve a derivar", () => {
     const otra = pasos(e, ir("categorias"), cat("alimentacion", "necesarios"));
     assert.equal(cuerpo(otra, OPC).descripcion, "Alimentación");
   }
+});
+
+test("al confirmar una edición siempre se dice qué se guarda", () => {
+  const sola = editar("gasto", { ...GASTO, descripcion: "Comida fuera", subcategoria: null }, OPC);
+  assert.equal(sola.descripcion, "");
+  assert.equal(diceQue(sola), true);
+  assert.equal(diceQue(pasos(sola, campo("descripcion", "almuerzo"))), true);
+  // En uno nuevo sin descripción repetiría la categoría, que va en la fila de abajo.
+  assert.equal(diceQue(nuevo("gasto")), false);
+  assert.equal(diceQue(avanzar(nuevo("gasto"), campo("descripcion", "  "))), false);
+  assert.equal(diceQue(avanzar(nuevo("gasto"), campo("descripcion", "almuerzo"))), true);
 });
 
 test("una descripción escrita se conserva al editar", () => {

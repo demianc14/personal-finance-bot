@@ -22,6 +22,9 @@
   --bloque: #ffffff;
 
   --letra: "Gabarito", system-ui, sans-serif;
+
+  /* La franja del borde de abajo del iPhone: la dice el navegador o el SDK de Telegram. */
+  --borde: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
 }
 
 * { box-sizing: border-box; }
@@ -80,6 +83,9 @@ h1:focus { outline: none; }
   display: flex;
   flex-direction: column;
 }
+/* Sin menú, los botones de abajo quedan por encima de la franja. Con menú, la deja él. */
+#pantalla:has(+ #menu[hidden]) { scroll-padding-bottom: var(--borde); }
+#pantalla:has(+ #menu[hidden])::after { content: ""; flex: none; height: var(--borde); }
 .vista {
   flex: 1 0 auto;
   width: 100%;
@@ -95,7 +101,7 @@ h1:focus { outline: none; }
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   align-items: center;
-  padding: 8px max(6px, calc(50vw - 240px)) calc(12px + env(safe-area-inset-bottom));
+  padding: 8px max(6px, calc(50vw - 240px)) calc(12px + var(--borde));
   background: var(--bloque);
 }
 #menu button {

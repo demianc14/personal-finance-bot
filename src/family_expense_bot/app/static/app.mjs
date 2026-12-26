@@ -121,6 +121,12 @@ function pintarBarras() {
   }
 }
 
+/** Al desplazarse o escribir, deslizar hacia abajo minimizaría la app. */
+function sinMinimizarAlDeslizar() {
+  // Antes de la 7.7 no existe, y el SDK llenaría la consola de avisos.
+  if (tg.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes?.();
+}
+
 async function iniciar() {
   if (!tg?.initData) { // Abierta en un navegador común: no hay identidad.
     document.getElementById("fuera").hidden = false;
@@ -130,6 +136,7 @@ async function iniciar() {
   tg.ready();
   tg.expand();
   pintarBarras();
+  sinMinimizarAlDeslizar();
   tg.BackButton?.onClick(() => volver?.());
   document.addEventListener("visibilitychange", despertar);
   tg.onEvent?.("activated", despertar);
