@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.pool import StaticPool
 
+from family_expense_bot.app import api
 from family_expense_bot.app.api import ServiciosApp, crear_app
 from family_expense_bot.bot import envio
 from family_expense_bot.dashboard.presupuesto import evaluar_gasto, resumen_presupuesto
@@ -725,3 +727,57 @@ def test_enviar_no_explota_si_telegram_falla(
     monkeypatch.setattr(envio, "Bot", BotCaido)
     envio.enviar(TOKEN, DEMIAN, "hola")
     assert "No se pudo mandar la alerta al chat" in caplog.text
+
+
+# --- archivos estáticos ----------------------------------------------------------
+
+
+@pytest.fixture
+def carpeta_estatica(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Una carpeta de mentira, con un archivo servible justo afuera de ella."""
+    carpeta = tmp_path / "static"
+    carpeta.mkdir()
+    for nombre in ("index.html", "licencia.txt", "logica.mjs", "letra.woff2"):
+        (carpeta / nombre).write_bytes(b"x")
+    (carpeta / "carpeta.css").mkdir()
+    (tmp_path / "secreto.css").write_bytes(b"secreto")
+    monkeypatch.setattr(api, "CARPETA_ESTATICA", carpeta)
+    return carpeta
+
+
+def test_los_estilos_se_sirven_sin_identidad(cliente: TestClient) -> None:
+    r = cliente.get("/static/estilos.css")
+    assert r.status_code == 200
+    assert r.headers["content-type"].split(";")[0] == "text/css"
+    assert r.headers["cache-control"] == "no-cache"
+    assert "--fondo: #fbe6ec" in r.text
+
+
+@pytest.mark.parametrize(
+    ("nombre", "tipo"), [("logica.mjs", "text/javascript"), ("letra.woff2", "font/woff2")]
+)
+def test_static_dice_el_tipo_de_cada_archivo(
+    cliente: TestClient, carpeta_estatica: Path, nombre: str, tipo: str
+) -> None:
+    r = cliente.get(f"/static/{nombre}")
+    assert r.status_code == 200
+    assert r.headers["content-type"].split(";")[0] == tipo
+    assert r.headers["cache-control"] == "no-cache"
+    assert r.content == b"x"
+
+
+@pytest.mark.parametrize(
+    "ruta",
+    [
+        "index.html",
+        "no-existe.css",
+        "licencia.txt",
+        "carpeta.css",
+        "..%2Fsecreto.css",
+        "%2e%2e%2fsecreto.css",
+        "..%2Fapi.py",
+        "%2e%2e%2fauth.py",
+    ],
+)
+def test_static_no_sirve_nada_mas(cliente: TestClient, carpeta_estatica: Path, ruta: str) -> None:
+    assert cliente.get(f"/static/{ruta}").status_code == 404

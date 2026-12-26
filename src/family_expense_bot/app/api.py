@@ -14,6 +14,9 @@ Los ingresos extra siguen las mismas reglas (revisar, "Sí, guardar", editar,
 borrar) y se suman al ingreso fijo del mes en el presupuesto.
 
 Los montos viajan como texto con dos decimales, nunca como float.
+
+Los archivos de `/static` son código de la página, sin datos de nadie: por eso se
+sirven sin identidad (un `<link>` o un `import` no pueden mandar el initData).
 """
 
 import calendar
@@ -23,11 +26,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from importlib.resources import files
+from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import Annotated, Any, Literal, NamedTuple
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
 
 from family_expense_bot.app.auth import InitDataInvalido, validar_init_data
@@ -67,6 +71,10 @@ from family_expense_bot.storage.repository import (
 log = logging.getLogger(__name__)
 
 ORIGEN = "formulario"
+
+CARPETA_ESTATICA = files("family_expense_bot.app").joinpath("static")
+TIPOS_ESTATICOS = {".css": "text/css", ".mjs": "text/javascript", ".woff2": "font/woff2"}
+"""Lo único que `/static` entrega. El tipo se fija acá: el del sistema varía por máquina."""
 
 
 def _ahora() -> datetime:
@@ -256,6 +264,19 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
     def pagina() -> HTMLResponse:
         html = files("family_expense_bot.app").joinpath("static/index.html").read_text("utf-8")
         return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/static/{archivo}")
+    def estatico(archivo: str) -> Response:
+        # Se busca el nombre entre lo que hay en la carpeta; nunca se arma una
+        # ruta con lo que llega, así que no hay forma de salirse de ella.
+        for entrada in CARPETA_ESTATICA.iterdir():
+            tipo = TIPOS_ESTATICOS.get(PurePosixPath(entrada.name).suffix)
+            if entrada.name == archivo and tipo and entrada.is_file():
+                # `no-cache`: tras actualizar no se mezclan módulos de dos versiones.
+                return Response(
+                    entrada.read_bytes(), media_type=tipo, headers={"Cache-Control": "no-cache"}
+                )
+        raise HTTPException(404, "No existe ese archivo")
 
     @app.get("/api/opciones")
     def opciones(quien: Quien) -> dict[str, Any]:

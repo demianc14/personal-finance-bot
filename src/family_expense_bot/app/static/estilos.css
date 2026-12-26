@@ -1,0 +1,17 @@
+/* Colores y letra de la Mini App. Solo tema claro. */
+
+:root {
+  color-scheme: light;
+
+  --fondo: #fbe6ec;
+  --fuerte: #f4bfcf;
+  /* Como texto, solo sobre blanco. */
+  --boton: #c4436b;
+  --sobre-boton: #ffffff;
+  --texto: #2b2331;
+  /* Nunca sobre --fuerte. */
+  --secundario: #5f5567;
+  --bloque: #ffffff;
+
+  --letra: "Gabarito", system-ui, sans-serif;
+}
