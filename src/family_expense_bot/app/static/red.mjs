@@ -54,14 +54,14 @@ export function unaVez(fn) {
   };
 }
 
-export function mensajeAlGuardar(error) {
-  if (error instanceof SinRespuesta) {
-    return "Se cortó la conexión y no sé si se guardó. Mira tu historial antes de intentarlo de nuevo.";
-  }
-  return error.message;
-}
-
-/** Qué decir cuando falla un guardado, y si se puede repetir: solo si se sabe que no se guardó. */
-export function alFallarGuardado(error) {
-  return { mensaje: mensajeAlGuardar(error), repetir: !(error instanceof SinRespuesta) };
+/**
+ * Qué decir cuando falla un cambio, y si se puede repetir: solo si se sabe que no
+ * pasó. `hecho` es lo que se intentaba: "guardó" o "borró".
+ */
+export function alFallar(error, hecho) {
+  if (!(error instanceof SinRespuesta)) return { mensaje: error.message, repetir: true };
+  return {
+    mensaje: `Se cortó la conexión y no sé si se ${hecho}. Mira tu historial antes de intentarlo de nuevo.`,
+    repetir: false,
+  };
 }

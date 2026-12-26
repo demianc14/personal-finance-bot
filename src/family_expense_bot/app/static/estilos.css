@@ -432,3 +432,39 @@ h1:focus { outline: none; }
 .guardado h1 { font-size: 54px; letter-spacing: -.04em; }
 .centro { margin: auto 0; padding: 16px 0; }
 .centro .grande { --alto: 104px; }
+
+/* --- Historial --- */
+
+.historial { padding: 24px 20px 18px; }
+.historial > h1, .suelto > h1 { margin-top: 0; }
+.historial h2 { margin: 16px 0 2px; font-size: 16px; line-height: 1.4; font-weight: 700; color: var(--secundario); }
+.movimiento {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--fuerte);
+}
+/* Su texto llega al borde: el foco va por fuera. */
+.movimiento:focus-visible { outline-offset: 3px; }
+.movimiento:active { background: var(--fuerte); }
+.movimiento span { overflow-wrap: anywhere; }
+.movimiento strong { display: block; line-height: 1.2; }
+.movimiento small { font-size: 15px; color: var(--secundario); }
+.movimiento:active small { color: inherit; }
+.movimiento b { font-size: 20px; font-weight: 700; }
+.historial .bloque { margin: 16px 0 0; }
+.historial .corte { margin-top: 16px; font-size: 15px; font-weight: 600; }
+
+/* Un movimiento: su monto en un bloque del tono fuerte. */
+.tarjeta { margin-top: 12px; padding: 20px 18px; border-radius: 22px; background: var(--fuerte); }
+.tarjeta .grande { --alto: 66px; --cabe: calc(var(--ancho) - 72px); margin: 0; line-height: .95; }
+.tarjeta p { margin-top: 8px; font-size: 17px; font-weight: 600; }
+.tarjeta p:empty { display: none; }
+.suelto > h1 { padding-top: 24px; overflow-wrap: anywhere; }
+.suelto dt { color: var(--secundario); }
+.borrar { color: var(--boton); }

@@ -3,11 +3,14 @@
 Las pruebas viven en `tests/js/`. Sin node se saltan, igual que la paridad con n8n.
 """
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from family_expense_bot.app.api import HISTORIAL
 
 ROOT = Path(__file__).resolve().parents[1]
 ESTATICOS = ROOT / "src" / "family_expense_bot" / "app" / "static"
@@ -31,3 +34,10 @@ def test_la_app_no_interpreta_html() -> None:
         codigo = archivo.read_text("utf-8")
         for prohibido in ("innerHTML", "outerHTML", "insertAdjacentHTML"):
             assert prohibido not in codigo, f"{archivo.name} usa {prohibido}"
+
+
+def test_el_historial_sabe_cuantos_manda_el_servidor() -> None:
+    """Con una lista llena, la app avisa que pueden faltar: necesita el mismo número."""
+    en_la_app = re.search(r"POR_LISTA = (\d+);", (ESTATICOS / "logica.mjs").read_text("utf-8"))
+    assert en_la_app is not None
+    assert int(en_la_app[1]) == HISTORIAL

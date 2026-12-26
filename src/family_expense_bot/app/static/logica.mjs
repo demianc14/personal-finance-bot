@@ -135,14 +135,83 @@ const MESES = [
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 ];
 
-/** "Hoy, 26 de diciembre", "24 de diciembre", o con el año si no es el de hoy. */
-export function fechaLarga(iso, hoy) {
+/** "Hoy", "Ayer" o "" si es otro día. */
+function cercano(iso, hoy) {
+  if (iso === hoy) return "Hoy";
+  return iso === fechaDe("ayer", hoy) ? "Ayer" : "";
+}
+
+/** "24 de diciembre", o con el año si no es el de hoy. */
+function fechaCorta(iso, hoy) {
   const [anio, numero, dia] = iso.split("-");
   const deOtroAnio = anio === hoy.slice(0, 4) ? "" : ` de ${anio}`;
-  const fecha = `${Number(dia)} de ${MESES[numero - 1]}${deOtroAnio}`;
-  if (iso === hoy) return `Hoy, ${fecha}`;
-  return iso === fechaDe("ayer", hoy) ? `Ayer, ${fecha}` : fecha;
+  return `${Number(dia)} de ${MESES[numero - 1]}${deOtroAnio}`;
 }
+
+/** "Hoy, 26 de diciembre", "24 de diciembre", o con el año si no es el de hoy. */
+export function fechaLarga(iso, hoy) {
+  return [cercano(iso, hoy), fechaCorta(iso, hoy)].filter(Boolean).join(", ");
+}
+
+/** El título de un día del historial: "Hoy", "Ayer" o "24 de diciembre". */
+export const tituloDeDia = (iso, hoy) => cercano(iso, hoy) || fechaCorta(iso, hoy);
+
+/** Cuántos gastos y cuántos ingresos manda el servidor como mucho: `HISTORIAL` en `api.py`. */
+export const POR_LISTA = 60;
+
+/**
+ * Gastos e ingresos juntos, por día y lo más nuevo primero. Los ids de unos y otros no
+ * se comparan: en un mismo día van los ingresos y después los gastos. Cada tramo es un
+ * día (`fecha` y `movimientos`) o un `aviso`: si una lista llegó llena, desde su última
+ * fecha hacia atrás solo se vería la otra, y parecería que no hubo nada más.
+ */
+export function historial(gastos, ingresos) {
+  const dias = new Map();
+  const juntar = (tipo, lista) => {
+    for (const m of [...lista].sort((a, b) => b.id - a.id)) {
+      if (!dias.has(m.fecha)) dias.set(m.fecha, []);
+      dias.get(m.fecha).push({ ...m, tipo });
+    }
+  };
+  juntar("ingreso", ingresos);
+  juntar("gasto", gastos);
+
+  const avisos = [["gastos", gastos], ["ingresos", ingresos]]
+    .filter(([, lista]) => lista.length >= POR_LISTA)
+    .map(([nombre, lista]) => ({
+      fecha: lista.map((m) => m.fecha).sort()[0],
+      aviso: `De aquí hacia atrás pueden faltar ${nombre}: solo se ven los últimos ${POR_LISTA}.`,
+    }));
+  return [...dias.keys()].sort().reverse().flatMap((fecha) => [
+    { fecha, movimientos: dias.get(fecha) },
+    ...avisos.filter((a) => a.fecha === fecha).map(({ aviso: texto }) => ({ aviso: texto })),
+  ]);
+}
+
+const entra = ({ tipo }) => tipo === "ingreso";
+
+/** El monto de un movimiento; el de un ingreso, con su "+". */
+export const conSigno = (movimiento) => (entra(movimiento) ? "+" : "") + monto(movimiento.monto);
+
+/** "Comida fuera, café", o solo la categoría. */
+export const conDetalle = ({ categoria, subcategoria }) =>
+  [humano(categoria), subcategoria].filter(Boolean).join(", ");
+
+/** Lo que va debajo de cada movimiento: "Comida fuera, café" o "Ingreso, venta". */
+export function resumen(movimiento) {
+  const texto = conDetalle(movimiento);
+  return entra(movimiento) ? `Ingreso, ${texto.charAt(0).toLowerCase()}${texto.slice(1)}` : texto;
+}
+
+/** De qué bolsillo salió, o a dónde fue. Sin sueldo no hay bolsillos. */
+export function deDonde(movimiento, { tiene_presupuesto: tiene }) {
+  if (!tiene) return "";
+  if (entra(movimiento)) return SE_REPARTE;
+  return movimiento.bolsillo ? `Salió de ${movimiento.bolsillo}` : SIN_BOLSILLO;
+}
+
+/** Los ingresos llegan sin origen: solo se anotan en la app. */
+export const dondeSeAnoto = ({ origen }) => (origen === "chat" ? "El chat" : "La app");
 
 const PALABRAS = { si: "Sí", difiere: "Espera", no: "No" };
 

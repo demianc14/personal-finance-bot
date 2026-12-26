@@ -2,25 +2,14 @@
 // `camino` (ver `camino.mjs`) y devuelve su nodo.
 
 import { cuerpo, diaMarcado, esIngreso, nuevo, paraGuardar, puedeSerDelFondo } from "./flujo.mjs";
-import { fechaLarga, humano, monto, SE_REPARTE, SIN_BOLSILLO, sinEmoji } from "./logica.mjs";
-import { boton, el, numero, vibrar } from "./piezas.mjs";
-import { alFallarGuardado, unaVez } from "./red.mjs";
+import { conDetalle, fechaLarga, humano, monto, SE_REPARTE, SIN_BOLSILLO, sinEmoji } from "./logica.mjs";
+import { avisar, aviso, boton, el, fila, numero, vibrar } from "./piezas.mjs";
+import { alFallar, unaVez } from "./red.mjs";
 
 const SUGERENCIAS = 8;
 const DIAS = [["hoy", "Hoy"], ["ayer", "Ayer"], ["otro", "Otro día"]];
 
 const ruta = (estado) => (esIngreso(estado) ? "/api/ingresos" : "/api/gastos");
-
-function aviso() {
-  const nodo = el("p", "aviso");
-  nodo.setAttribute("role", "alert");
-  return nodo;
-}
-
-function avisar(nodo, mensaje) {
-  nodo.textContent = mensaje;
-  nodo.scrollIntoView({ block: "nearest" });
-}
 
 // --- El detalle ---
 
@@ -181,18 +170,10 @@ export function verConfirmar(camino) {
   );
 
   const filas = el("dl", "filas");
-  const fila = (nombre, valor) => {
-    const nodo = el("div");
-    const dato = el("dd", "", valor);
-    nodo.append(el("dt", "", nombre), dato);
-    filas.append(nodo);
-    return dato;
-  };
-  if (estado.descripcion.trim()) fila("Qué", movimiento.descripcion);
-  const { categoria, subcategoria } = movimiento;
-  fila("Categoría", subcategoria ? `${humano(categoria)}, ${subcategoria}` : humano(categoria));
+  if (estado.descripcion.trim()) fila(filas, "Qué", movimiento.descripcion);
+  fila(filas, "Categoría", conDetalle(movimiento));
   // La fecha revisada no se mueve; si cambia el día, deja de llamarse "Hoy".
-  const fecha = fila("Fecha", fechaLarga(movimiento.fecha, opciones.hoy));
+  const fecha = fila(filas, "Fecha", fechaLarga(movimiento.fecha, opciones.hoy));
   camino.refrescado = () => { fecha.textContent = fechaLarga(movimiento.fecha, camino.ctx.opciones.hoy); };
   vista.append(filas);
 
@@ -225,7 +206,7 @@ async function guardar(camino, { si, corregir, error }) {
     camino.guardando = false;
     si.removeAttribute("aria-busy");
     corregir.disabled = false;
-    const { mensaje, repetir } = alFallarGuardado(e);
+    const { mensaje, repetir } = alFallar(e, "guardó");
     if (!repetir) { // Puede que sí se haya guardado: se manda a mirar.
       camino.incierto = true;
       si.replaceWith(boton("principal", "Ver mi historial", () => ctx.ir("historial")));

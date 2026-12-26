@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  aviso, centavos, efecto, enLista, escrito, fechaDe, fechaLarga, fondoAlFinal, humano, leyenda, mes, nivel,
-  plazo, queda, sinEmoji, tecla, usd, veredicto,
+  aviso, centavos, conDetalle, conSigno, deDonde, dondeSeAnoto, efecto, enLista, escrito, fechaDe,
+  fechaLarga, fondoAlFinal, historial, humano, leyenda, mes, nivel, plazo, POR_LISTA, queda, resumen, sinEmoji, tecla,
+  tituloDeDia, usd, veredicto,
 } from "../../src/family_expense_bot/app/static/logica.mjs";
 
 test("montos", () => {
@@ -187,4 +188,66 @@ test("cuánto quedaría mientras se escribe el monto", () => {
   assert.equal(dice("16.00", "16.01"), "En Lujos te pasas por $0.01");
   assert.equal(dice("-5.00", ""), "En Lujos gastaste $5 de más");
   assert.equal(dice("-5.00", "8"), "En Lujos te pasas por $13");
+});
+
+test("el título de cada día del historial", () => {
+  const titulo = (iso) => tituloDeDia(iso, "2026-01-01");
+  assert.equal(titulo("2026-01-01"), "Hoy");
+  assert.equal(titulo("2025-12-31"), "Ayer");
+  assert.equal(titulo("2025-12-24"), "24 de diciembre de 2025");
+  assert.equal(tituloDeDia("2026-12-24", "2026-12-26"), "24 de diciembre");
+});
+
+// Como llegan de /api/gastos y /api/ingresos, con lo que se usa para ordenarlos.
+const mov = (id, fecha) => ({ id, fecha });
+const ordenados = (tramos) =>
+  tramos.map((t) => t.aviso ?? [t.fecha, ...t.movimientos.map((m) => `${m.tipo} ${m.id}`)].join(", "));
+
+test("el historial junta gastos e ingresos por día, lo más nuevo primero", () => {
+  const gastos = [mov(2, "2026-10-08"), mov(9, "2026-10-20"), mov(10, "2026-10-20")];
+  const ingresos = [mov(3, "2026-10-20"), mov(1, "2026-09-30")];
+  const esperado = [
+    "2026-10-20, ingreso 3, gasto 10, gasto 9",
+    "2026-10-08, gasto 2",
+    "2026-09-30, ingreso 1",
+  ];
+  assert.deepEqual(ordenados(historial(gastos, ingresos)), esperado);
+  assert.deepEqual(ordenados(historial(gastos.toReversed(), ingresos.toReversed())), esperado);
+  assert.deepEqual(historial([], []), []);
+});
+
+const llena = (fecha) => Array.from({ length: POR_LISTA }, (_, i) => mov(i + 1, fecha));
+const FALTAN = (que) => `De aquí hacia atrás pueden faltar ${que}: solo se ven los últimos ${POR_LISTA}.`;
+
+test("con una lista cortada, el historial dice desde dónde pueden faltar", () => {
+  const ingresos = [mov(2, "2026-10-20"), mov(1, "2026-08-01")];
+  const cortada = [...llena("2026-10-15").slice(1), mov(99, "2026-10-03")];
+  assert.deepEqual(ordenados(historial(cortada, ingresos)).map((t) => t.slice(0, 24)), [
+    "2026-10-20, ingreso 2", "2026-10-15, gasto 60, ga", "2026-10-03, gasto 99",
+    FALTAN("gastos").slice(0, 24), "2026-08-01, ingreso 1",
+  ]);
+  // Sin nada más viejo, al final.
+  assert.equal(historial(cortada, []).at(-1).aviso, FALTAN("gastos"));
+  assert.equal(historial([], cortada).at(-1).aviso, FALTAN("ingresos"));
+  assert.deepEqual(historial(llena("2026-10-15"), llena("2026-10-15")).slice(1),
+    [{ aviso: FALTAN("gastos") }, { aviso: FALTAN("ingresos") }]);
+  assert.ok(historial(cortada.slice(1), ingresos).every((t) => !t.aviso));
+});
+
+test("lo que se lee de un movimiento", () => {
+  const gasto = {
+    tipo: "gasto", monto: "31.20", categoria: "comida_fuera", subcategoria: "café", bolsillo: "Lujos",
+    origen: "chat",
+  };
+  const ingreso = { tipo: "ingreso", monto: "35.00", categoria: "venta", subcategoria: null };
+  assert.deepEqual([gasto, ingreso].map(conSigno), ["$31.20", "+$35"]);
+  assert.deepEqual([gasto, ingreso].map(conDetalle), ["Comida fuera, café", "Venta"]);
+  assert.deepEqual([gasto, ingreso].map(resumen), ["Comida fuera, café", "Ingreso, venta"]);
+  assert.deepEqual([gasto, { ...gasto, origen: "formulario" }, ingreso].map(dondeSeAnoto),
+    ["El chat", "La app", "La app"]);
+  const conSueldo = { tiene_presupuesto: true };
+  assert.equal(deDonde(gasto, conSueldo), "Salió de Lujos");
+  assert.equal(deDonde({ ...gasto, bolsillo: null }, conSueldo), "No cuenta en ningún bolsillo");
+  assert.equal(deDonde(ingreso, conSueldo), "Se reparte entre tus bolsillos");
+  assert.deepEqual([gasto, ingreso].map((m) => deDonde(m, { tiene_presupuesto: false })), ["", ""]);
 });

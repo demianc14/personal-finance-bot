@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { alFallarGuardado, crearApi, mensajeAlGuardar, SinRespuesta, unaVez }
+import { alFallar, crearApi, SinRespuesta, unaVez }
   from "../../src/family_expense_bot/app/static/red.mjs";
 
 const responde = (status, cuerpo) => async () => new Response(cuerpo, { status });
@@ -31,7 +31,7 @@ test("un error del servidor se lee tal cual", async () => {
   await assert.rejects(api("/api/gastos", {}), { message: "El monto tiene que ser mayor que cero" });
   const guardado = crearApi("x", responde(500, '{"detail":"No pude guardar: no quedó registrado."}'));
   await assert.rejects(guardado("/api/gastos", {}),
-    (e) => mensajeAlGuardar(e) === "No pude guardar: no quedó registrado.");
+    (e) => alFallar(e, "guardó").mensaje === "No pude guardar: no quedó registrado.");
 });
 
 test("si falta un campo, un aviso corto", async () => {
@@ -41,7 +41,7 @@ test("si falta un campo, un aviso corto", async () => {
 
 test("sin conexión no se invita a repetir", async () => {
   const api = crearApi("x", async () => { throw new TypeError("Failed to fetch"); });
-  await assert.rejects(api("/api/gastos", {}), (e) => /no sé si se guardó/.test(mensajeAlGuardar(e)));
+  await assert.rejects(api("/api/gastos", {}), (e) => /no sé si se guardó/.test(alFallar(e, "guardó").mensaje));
 });
 
 test("una respuesta que no es del servidor tampoco dice si se guardó", async () => {
@@ -88,10 +88,13 @@ test("si contesta a tiempo no se corta después", async () => {
   assert.equal(senal.aborted, false);
 });
 
-test("solo se ofrece repetir si se sabe que no se guardó", () => {
-  assert.deepEqual(alFallarGuardado(new Error("no quedó registrado")),
-    { mensaje: "no quedó registrado", repetir: true });
-  const { mensaje, repetir } = alFallarGuardado(new SinRespuesta("x"));
-  assert.match(mensaje, /no sé si se guardó/);
-  assert.equal(repetir, false);
+test("solo se ofrece repetir si se sabe que no pasó", () => {
+  for (const hecho of ["guardó", "borró"]) {
+    assert.deepEqual(alFallar(new Error("no quedó registrado"), hecho),
+      { mensaje: "no quedó registrado", repetir: true });
+    assert.deepEqual(alFallar(new SinRespuesta("x"), hecho), {
+      mensaje: `Se cortó la conexión y no sé si se ${hecho}. Mira tu historial antes de intentarlo de nuevo.`,
+      repetir: false,
+    });
+  }
 });

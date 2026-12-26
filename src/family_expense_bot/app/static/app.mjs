@@ -3,6 +3,7 @@
 
 import { abrirCamino } from "./camino.mjs";
 import { nuevo } from "./flujo.mjs";
+import { verHistorial } from "./historial.mjs";
 import { boton, el, icono, pedir } from "./piezas.mjs";
 import { crearApi } from "./red.mjs";
 import { verSueldo } from "./sueldo.mjs";
@@ -29,7 +30,7 @@ const SECCIONES = {
   sueldo: () => verSueldo(ctx),
   puedo: () => ctx.abrirCamino(nuevo("puedo")),
   anotar: () => ctx.abrirCamino(nuevo("gasto")),
-  historial: () => pendiente("Historial", { menu: "historial" }),
+  historial: () => verHistorial(ctx),
 };
 
 const ctx = {
@@ -80,15 +81,6 @@ const ctx = {
     alRefrescar?.();
   },
 };
-
-// PROVISIONAL (tarea 6): se borra cuando esté el historial.
-function pendiente(titulo, opciones) {
-  const vista = el("div", "vista");
-  const cabeza = el("div", "cabeza dentro");
-  cabeza.append(el("h1", "", titulo), el("p", "", "Esta pantalla todavía no está lista."));
-  vista.append(cabeza);
-  ctx.mostrar(vista, opciones);
-}
 
 /** La app volvió a la vista: pudo pasar la medianoche. */
 async function despertar() {

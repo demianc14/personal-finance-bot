@@ -38,6 +38,27 @@ export function icono(nombre) {
   return svg;
 }
 
+/** Dónde se dice lo que falló: un lector de pantalla lo lee en cuanto aparece. */
+export function aviso() {
+  const nodo = el("p", "aviso");
+  nodo.setAttribute("role", "alert");
+  return nodo;
+}
+
+export function avisar(nodo, mensaje) {
+  nodo.textContent = mensaje;
+  nodo.scrollIntoView({ block: "nearest" });
+}
+
+/** Agrega un dato con su nombre a una lista `dl.filas`. Devuelve el nodo del dato. */
+export function fila(filas, nombre, valor) {
+  const nodo = el("div");
+  const dato = el("dd", "", valor);
+  nodo.append(el("dt", "", nombre), dato);
+  filas.append(nodo);
+  return dato;
+}
+
 /** Un monto grande que se achica para caber en su línea: `.numero` usa `--largo`. */
 export function numero(tag, clase, texto) {
   const nodo = el(tag, `numero ${clase}`.trim());
