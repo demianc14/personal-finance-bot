@@ -1,5 +1,13 @@
 /* Colores y letra de la Mini App. Solo tema claro. */
 
+/* Licencia: gabarito-OFL.md, en esta carpeta. */
+@font-face {
+  font-family: "Gabarito";
+  src: url("/static/gabarito.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
 

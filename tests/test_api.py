@@ -756,6 +756,15 @@ def test_los_estilos_se_sirven_sin_identidad(cliente: TestClient) -> None:
     assert "--fondo: #fbe6ec" in r.text
 
 
+def test_la_letra_se_sirve_y_su_licencia_no(cliente: TestClient) -> None:
+    r = cliente.get("/static/gabarito.woff2")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "font/woff2"
+    assert r.headers["cache-control"] == "no-cache"
+    assert r.content.startswith(b"wOF2")
+    assert cliente.get("/static/gabarito-OFL.md").status_code == 404
+
+
 @pytest.mark.parametrize(
     ("nombre", "tipo"), [("logica.mjs", "text/javascript"), ("letra.woff2", "font/woff2")]
 )

@@ -503,7 +503,11 @@ NOMBRES_VERSIONABLES = frozenset(
     {"Dockerfile", ".gitignore", ".dockerignore", ".gitkeep", ".env.example"}
 )
 RUTAS_VERSIONABLES = frozenset(
-    {"tests/blobs_sinteticos", "src/family_expense_bot/app/static/estilos.css"}
+    {
+        "tests/blobs_sinteticos",
+        "src/family_expense_bot/app/static/estilos.css",
+        "src/family_expense_bot/app/static/gabarito.woff2",
+    }
 )
 
 
