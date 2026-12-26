@@ -785,6 +785,7 @@ def test_static_dice_el_tipo_de_cada_archivo(
         "no-existe.css",
         "licencia.txt",
         "carpeta.css",
+        "LOGICA.mjs",
         "..%2Fsecreto.css",
         "%2e%2e%2fsecreto.css",
         "..%2Fapi.py",

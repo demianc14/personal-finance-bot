@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { alFallar, crearApi, SinRespuesta, unaVez }
+import { alFallar, crearApi, NoExiste, SinRespuesta, unaVez }
   from "../../src/family_expense_bot/app/static/red.mjs";
 
 const responde = (status, cuerpo) => async () => new Response(cuerpo, { status });
@@ -97,4 +97,14 @@ test("solo se ofrece repetir si se sabe que no pasó", () => {
       repetir: false,
     });
   }
+});
+
+test("si lo que se cambia ya no existe, no se ofrece repetir", async () => {
+  const mensaje = "Ese gasto no existe o ya se borró";
+  const api = crearApi("x", responde(404, JSON.stringify({ detail: mensaje })));
+  await assert.rejects(api("/api/gastos/7/anular", { confirmado: true }), (e) => {
+    assert.ok(e instanceof NoExiste);
+    assert.deepEqual(alFallar(e, "borró"), { mensaje, repetir: false });
+    return true;
+  });
 });

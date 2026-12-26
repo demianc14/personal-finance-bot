@@ -3,6 +3,9 @@
 /** No hubo respuesta del servidor: no se sabe qué pasó allá. */
 export class SinRespuesta extends Error {}
 
+/** Lo que se quería cambiar ya no está: repetir daría lo mismo. */
+export class NoExiste extends Error {}
+
 const LIMITE = 20_000;
 
 /** `limite`: milisegundos para la respuesta entera, con su cuerpo. */
@@ -34,7 +37,7 @@ export function crearApi(initData, fetch, limite = LIMITE) {
     }
     if (r.ok && datos !== null) return datos;
     const detalle = datos?.detail;
-    if (typeof detalle === "string") throw new Error(detalle);
+    if (typeof detalle === "string") throw new (r.status === 404 ? NoExiste : Error)(detalle);
     // Sin el detalle del servidor, un 5xx es del camino (túnel, proxy), y un
     // cuerpo cortado en un 2xx puede ser un guardado que sí ocurrió.
     if (r.ok || r.status >= 500) throw new SinRespuesta("El servidor no respondió.");
@@ -56,10 +59,13 @@ export function unaVez(fn) {
 
 /**
  * Qué decir cuando falla un cambio, y si se puede repetir: solo si se sabe que no
- * pasó. `hecho` es lo que se intentaba: "guardó" o "borró".
+ * pasó y lo que se cambia sigue ahí. Si no, toca mirar el historial. `hecho` es lo
+ * que se intentaba: "guardó" o "borró".
  */
 export function alFallar(error, hecho) {
-  if (!(error instanceof SinRespuesta)) return { mensaje: error.message, repetir: true };
+  if (!(error instanceof SinRespuesta)) {
+    return { mensaje: error.message, repetir: !(error instanceof NoExiste) };
+  }
   return {
     mensaje: `Se cortó la conexión y no sé si se ${hecho}. Mira tu historial antes de intentarlo de nuevo.`,
     repetir: false,

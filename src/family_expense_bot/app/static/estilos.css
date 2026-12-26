@@ -248,9 +248,9 @@ h1:focus { outline: none; }
 .grande { --alto: 84px; --cabe: calc(var(--ancho) - 36px); margin-top: 4px; }
 
 .partes { gap: 2px; background: var(--fondo); }
+/* Sin alto mínimo fijo: el del texto ya da 48 px, y crece si el nombre baja de línea. */
 .partes li {
   flex: 1 0 0px;
-  min-height: 48px;
   display: flex;
   justify-content: space-between;
   gap: 12px;

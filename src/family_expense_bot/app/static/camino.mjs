@@ -66,7 +66,7 @@ function recorrer(ctx, inicial, presupuesto) {
     revision: null, // Lo último que revisó el servidor: es lo que se muestra y lo que se guarda.
     recibo: null, // Lo que contestó al guardar.
     guardando: false,
-    incierto: false, // No se supo si se guardó: solo queda ir a mirar el historial.
+    alHistorial: false, // No tiene caso repetir (ver `alFallar`): solo queda ir a mirar el historial.
     refrescado: null, // Lo que la vista actualiza si cambian las opciones.
 
     /** Cambia el estado sin volver a dibujar. */
@@ -96,7 +96,7 @@ function recorrer(ctx, inicial, presupuesto) {
     volver() {
       // Irse mientras guarda dejaría sin saber que se guardó, y se anotaría dos veces.
       if (camino.guardando) return;
-      if (camino.incierto) {
+      if (camino.alHistorial) {
         ctx.ir("historial");
         return;
       }

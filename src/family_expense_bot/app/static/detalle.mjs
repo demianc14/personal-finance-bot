@@ -207,8 +207,8 @@ async function guardar(camino, { si, corregir, error }) {
     si.removeAttribute("aria-busy");
     corregir.disabled = false;
     const { mensaje, repetir } = alFallar(e, "guardó");
-    if (!repetir) { // Puede que sí se haya guardado: se manda a mirar.
-      camino.incierto = true;
+    if (!repetir) { // No se sabe si se guardó, o lo que se edita ya no está: se manda a mirar.
+      camino.alHistorial = true;
       si.replaceWith(boton("principal", "Ver mi historial", () => ctx.ir("historial")));
       corregir.remove();
     }

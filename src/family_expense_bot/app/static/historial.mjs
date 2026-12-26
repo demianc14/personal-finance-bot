@@ -102,11 +102,11 @@ function mostrarMovimiento(ctx, movimiento) {
 
 function confirmarBorrado(ctx, movimiento) {
   const { tipo, descripcion, fecha } = movimiento;
-  const paso = { borrando: false, incierto: false };
+  const paso = { borrando: false, alHistorial: false };
   const volver = () => {
     // Irse mientras borra dejaría sin saber si se borró.
     if (paso.borrando) return;
-    if (paso.incierto) ctx.ir("historial");
+    if (paso.alHistorial) ctx.ir("historial");
     else sinToques(mostrarMovimiento(ctx, movimiento));
   };
 
@@ -147,8 +147,8 @@ async function borrar(ctx, { tipo, id }, paso, { si, no, error }) {
     si.removeAttribute("aria-busy");
     no.disabled = false;
     const { mensaje, repetir } = alFallar(e, "borró");
-    if (!repetir) { // Puede que sí se haya borrado: se manda a mirar.
-      paso.incierto = true;
+    if (!repetir) { // Ya no está, o no se sabe si se borró: se manda a mirar.
+      paso.alHistorial = true;
       si.replaceWith(boton("principal", "Ver mi historial", () => ctx.ir("historial")));
       no.remove();
     }

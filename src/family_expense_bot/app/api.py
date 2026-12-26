@@ -262,7 +262,7 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def pagina() -> HTMLResponse:
-        html = files("family_expense_bot.app").joinpath("static/index.html").read_text("utf-8")
+        html = CARPETA_ESTATICA.joinpath("index.html").read_text("utf-8")
         return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
     @app.get("/static/{archivo}")
