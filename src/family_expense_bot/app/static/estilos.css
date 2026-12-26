@@ -15,3 +15,244 @@
 
   --letra: "Gabarito", system-ui, sans-serif;
 }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  /* La altura la dice el SDK de Telegram; sin él, la de la ventana. */
+  height: var(--tg-viewport-stable-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 400 16px/1.4 var(--letra);
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+small { display: block; }
+
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible { outline: 3px solid var(--texto); outline-offset: -4px; }
+.principal:focus-visible { outline-color: var(--sobre-boton); }
+h1:focus { outline: none; }
+
+.icono {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#fuera { margin: auto; padding: 20px; max-width: 32ch; text-align: center; font-weight: 600; }
+
+/* --- Pantalla y menú --- */
+
+#pantalla {
+  --ancho: min(100vw, 480px);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.vista {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--fondo);
+}
+
+#menu {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  padding: 8px max(6px, calc(50vw - 240px)) calc(12px + env(safe-area-inset-bottom));
+  background: var(--bloque);
+}
+#menu button {
+  min-height: 50px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  color: var(--secundario);
+  font-size: 12px;
+  font-weight: 500;
+}
+#menu [aria-current] { color: var(--boton); font-weight: 700; }
+#menu [data-ir="anotar"] {
+  justify-self: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--boton);
+  color: var(--sobre-boton);
+}
+#menu [data-ir="anotar"]:focus-visible { outline-color: var(--sobre-boton); }
+
+/* --- Piezas --- */
+
+/* `--largo` son sus letras: un monto largo se achica en vez de salirse. */
+.numero {
+  display: block;
+  font-size: min(var(--alto), calc(var(--cabe) / (var(--largo) * .56)));
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -.04em;
+}
+
+.bloque {
+  flex: 1 0 auto;
+  margin: 0 16px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--bloque);
+  display: flex;
+  flex-direction: column;
+}
+.vacio { justify-content: center; gap: 18px; padding: 24px 18px; text-align: center; }
+.vacio p { font-size: 18px; font-weight: 600; text-wrap: balance; }
+
+.principal, .segundo {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.principal { background: var(--boton); color: var(--sobre-boton); }
+.principal:disabled { opacity: .45; cursor: default; }
+.segundo { margin-top: 8px; background: var(--bloque); }
+.volver {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--bloque);
+  font-weight: 600;
+}
+
+.barra {
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, var(--fuerte) var(--lleno), var(--fondo) var(--lleno));
+}
+
+.teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 12px 0; }
+.teclado button {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--bloque);
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.espera { justify-content: center; gap: 18px; padding: 24px 20px; text-align: center; }
+.espera h1 { font-size: 21px; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+/* Con una respuesta rápida no alcanza a verse "Cargando…". */
+.espera p { font-weight: 600; animation: aparecer .2s .25s backwards; }
+@keyframes aparecer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .espera p { animation: none; } }
+
+/* --- Mi sueldo --- */
+
+.cabeza { padding: 16px 20px; }
+.cabeza p { margin-top: 2px; font-weight: 600; }
+.saludo { font-size: 18px; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
+.total { --alto: 62px; --cabe: calc(var(--ancho) - 40px); margin-top: 2px; }
+
+.vista > .bloque:last-child { margin-bottom: 14px; }
+
+.fila {
+  flex: 1 0 0px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 14px 18px;
+  text-align: left;
+  border-bottom: 2px solid var(--fondo);
+}
+.nombre { min-width: 0; font-size: 21px; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
+.fila small {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--secundario);
+}
+.fila .alerta { color: var(--boton); font-weight: 600; }
+.fila b { --alto: 30px; --cabe: 150px; letter-spacing: -.03em; text-align: right; }
+.suelta { flex-grow: 0; }
+
+.meta {
+  flex: none;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  background: var(--fuerte);
+  font-size: 17px;
+  font-weight: 600;
+}
+.meta b { font-size: 22px; font-weight: 700; }
+
+/* --- Un bolsillo --- */
+
+.dentro { display: flex; flex-direction: column; padding: 14px 18px; }
+.dentro h1 {
+  margin-top: 12px;
+  font-size: 31px;
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.dentro p { font-size: 18px; }
+.grande { --alto: 84px; --cabe: calc(var(--ancho) - 36px); margin-top: 4px; }
+
+.partes { gap: 2px; background: var(--fondo); }
+.partes li {
+  flex: 1 0 0px;
+  min-height: 48px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  background: var(--bloque);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.partes span { min-width: 0; overflow-wrap: anywhere; }
+.partes b { font-size: 22px; line-height: 1; font-weight: 700; }
+
+.pie { padding: 28px 18px 16px; }

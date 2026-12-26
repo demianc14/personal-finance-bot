@@ -57,6 +57,20 @@ export function nivel({ asignado, disponible }) {
   return Math.min(100, Math.max(0, Math.round((centavos(disponible) * 100) / total)));
 }
 
+/** Lo que va debajo del número grande de Mi sueldo. `ingreso` ya trae sumado lo extra. */
+export function leyenda({ ingreso, ingreso_extra: extra }) {
+  const total = usd(centavos(ingreso));
+  return centavos(extra) > 0
+    ? `te quedan de ${total}, con ${usd(centavos(extra))} extra`
+    : `te quedan de tu sueldo de ${total}`;
+}
+
+/** 5 → "para 5 días". El último día del mes no queda ninguno: "para hoy". */
+export function plazo(dias) {
+  if (dias <= 0) return "para hoy";
+  return `para ${dias} ${dias === 1 ? "día" : "días"}`;
+}
+
 /** La fecha ISO de "hoy", "ayer" u "otro". Se calcula en UTC para que no la mueva el huso. */
 export function fechaDe(dia, hoy, otra) {
   if (dia === "otro") return otra;

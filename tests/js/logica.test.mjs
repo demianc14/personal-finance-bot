@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  aviso, centavos, fechaDe, humano, mes, nivel, queda, tecla, usd,
+  aviso, centavos, fechaDe, humano, leyenda, mes, nivel, plazo, queda, tecla, usd,
 } from "../../src/family_expense_bot/app/static/logica.mjs";
 
 test("montos", () => {
@@ -65,4 +65,14 @@ test("fechas", () => {
   assert.equal(fechaDe("ayer", "2027-01-01"), "2026-12-31");
   assert.equal(fechaDe("ayer", "2028-03-01"), "2028-02-29");
   assert.equal(fechaDe("otro", "2026-12-26", "2026-11-02"), "2026-11-02");
+});
+
+test("de dónde sale lo que queda", () => {
+  assert.equal(leyenda({ ingreso: "1200.00", ingreso_extra: "0.00" }), "te quedan de tu sueldo de $1,200");
+  // `ingreso` ya trae sumado lo extra.
+  assert.equal(leyenda({ ingreso: "1350.00", ingreso_extra: "150.00" }), "te quedan de $1,350, con $150 extra");
+});
+
+test("para cuántos días alcanza", () => {
+  assert.deepEqual([5, 1, 0].map(plazo), ["para 5 días", "para 1 día", "para hoy"]);
 });

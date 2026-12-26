@@ -7,10 +7,13 @@ initData con un token de prueba. Ningún dato sale de `.env` ni de la base real.
     pip install pillow
     python scripts/capturas.py            # escribe docs/img/mini-app.png y .gif
     python scripts/capturas.py --oscuro   # el tema oscuro: docs/img/mini-app-oscuro.png
+    python scripts/capturas.py --servir 8792   # la deja abierta en /demo/sueldo, hasta Ctrl+C
 
-Requiere Google Chrome instalado (la ruta de macOS es el default; `CHROME=...` la cambia).
+`--servir` no necesita Pillow ni Chrome. Las capturas requieren Google Chrome
+instalado (la ruta de macOS es el default; `CHROME=...` la cambia).
 """
 
+import argparse
 import hashlib
 import hmac
 import json
@@ -21,14 +24,15 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlencode
 
 import uvicorn
+from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
-from PIL import Image
 
 from family_expense_bot.app.api import ServiciosApp, crear_app
 from family_expense_bot.extraction.categorias import cargar_taxonomia
@@ -70,7 +74,7 @@ INGRESO_SINTETICO = IngresoNuevo(
 
 # Escenas: qué hace la página antes de la captura. Corre cuando la app ya cargó.
 ESCENAS = {
-    "bolsillos": "",
+    "sueldo": "",
     "puedo": """
         tab('puedo'); $('p-monto').value = '45'; cat('p', 'entretenimiento');
         $('form-puedo').requestSubmit();""",
@@ -107,7 +111,8 @@ def _stub(escena: str) -> str:
 </style>
 <script>
 window.Telegram = {{ WebApp: {{
-  initData: {json.dumps(_init_data())}, colorScheme: {json.dumps(ESQUEMA)},
+  initData: {json.dumps(_init_data())}, initDataUnsafe: {{ user: {{ first_name: "Demo" }} }},
+  colorScheme: {json.dumps(ESQUEMA)},
   ready() {{}}, expand() {{}}, onEvent() {{}},
   MainButton: {{ setText() {{ return this; }}, show() {{ return this; }}, hide() {{ return this; }},
                  showProgress() {{}}, hideProgress() {{}}, onClick() {{}} }},
@@ -118,7 +123,7 @@ window.addEventListener("load", () => {{
   const $ = (id) => document.getElementById(id);
   const cat = (f, n) => document.querySelector(`#${{f}}-cats [data-cat=${{n}}]`).click();
   const esperar = setInterval(() => {{
-    if ($("app").hidden) return;
+    if (document.body.dataset.lista !== "1") return;
     clearInterval(esperar);
     {ESCENAS[escena]}
   }}, 50);
@@ -154,39 +159,71 @@ def _puerto_libre() -> int:
         return int(s.getsockname()[1])
 
 
-def main() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        url = f"sqlite:///{Path(tmp) / 'demo.db'}"
-        repo = _sembrar(url)
-        ingresos = RepositorioIngresos(crear_engine(url))
-        ingresos.guardar(INGRESO_SINTETICO, registrado_por=ID_DEMO)
-        app = crear_app(
-            ServiciosApp(
-                repositorio=repo,
-                ingresos_extra=ingresos,
-                taxonomia=cargar_taxonomia(),
-                bot_token=TOKEN,
-                usuarios={ID_DEMO: "demian"},
-                ingresos={"demian": Decimal("1200")},
-                hoy=lambda: HOY,
-            )
+def crear_demo(carpeta: Path) -> FastAPI:
+    """La app real sobre una base nueva en `carpeta`, con la página de prueba en `/demo/...`."""
+    url = f"sqlite:///{carpeta / 'demo.db'}"
+    repo = _sembrar(url)
+    ingresos = RepositorioIngresos(crear_engine(url))
+    ingresos.guardar(INGRESO_SINTETICO, registrado_por=ID_DEMO)
+    app = crear_app(
+        ServiciosApp(
+            repositorio=repo,
+            ingresos_extra=ingresos,
+            taxonomia=cargar_taxonomia(),
+            bot_token=TOKEN,
+            usuarios={ID_DEMO: "demian"},
+            ingresos={"demian": Decimal("1200")},
+            hoy=lambda: HOY,
         )
-        html = (RAIZ / "src/family_expense_bot/app/static/index.html").read_text("utf-8")
-        sdk = '<script src="https://telegram.org/js/telegram-web-app.js"></script>'
+    )
+    pagina = RAIZ / "src/family_expense_bot/app/static/index.html"
+    sdk = '<script src="https://telegram.org/js/telegram-web-app.js"></script>'
 
-        @app.get("/demo/{escena}", response_class=HTMLResponse)
-        def demo(escena: str) -> str:
-            return html.replace(sdk, _stub(escena))
+    @app.get("/demo/{escena}", response_class=HTMLResponse)
+    def demo(escena: str) -> str:
+        return pagina.read_text("utf-8").replace(sdk, _stub(escena))
 
-        # Chrome headless no achica la ventana a menos de ~500 px: la app va en un
-        # iframe del ancho de un celular y después se recorta.
-        @app.get("/marco/{escena}", response_class=HTMLResponse)
-        def marco(escena: str) -> str:
-            return (
-                '<body style="margin:0"><iframe src="/demo/' + escena + '" '
-                f'style="border:0;width:{ANCHO}px;height:{ALTO}px"></iframe></body>'
-            )
+    # Chrome headless no achica la ventana a menos de ~500 px: la app va en un
+    # iframe del ancho de un celular y después se recorta.
+    @app.get("/marco/{escena}", response_class=HTMLResponse)
+    def marco(escena: str) -> str:
+        return (
+            '<body style="margin:0"><iframe src="/demo/' + escena + '" '
+            f'style="border:0;width:{ANCHO}px;height:{ALTO}px"></iframe></body>'
+        )
 
+    return app
+
+
+def _puerto(texto: str) -> int:
+    if not texto.isdecimal() or not 1 <= int(texto) <= 65535:
+        raise argparse.ArgumentTypeError("el puerto es un número de 1 a 65535")
+    return int(texto)
+
+
+def servir(puerto: int) -> None:
+    """Deja la app abierta con datos inventados, solo en esta máquina, hasta Ctrl+C."""
+    with socket.socket() as s:
+        if s.connect_ex(("127.0.0.1", puerto)) == 0:
+            sys.exit(f"El puerto {puerto} está ocupado: prueba con otro.")
+    with tempfile.TemporaryDirectory() as tmp:
+        print(f"Abierta en http://127.0.0.1:{puerto}/demo/sueldo (Ctrl+C para cerrar)", flush=True)
+        uvicorn.run(crear_demo(Path(tmp)), host="127.0.0.1", port=puerto, log_level="warning")
+
+
+def main(argumentos: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Capturas de la Mini App con datos inventados.")
+    parser.add_argument("--oscuro", action="store_true", help="el tema oscuro")
+    parser.add_argument("--servir", type=_puerto, metavar="PUERTO", help="solo dejarla abierta")
+    opciones = parser.parse_args(argumentos)
+    if opciones.servir is not None:
+        servir(opciones.servir)
+        return
+
+    from PIL import Image  # solo para las capturas: `--servir` no lo necesita
+
+    with tempfile.TemporaryDirectory() as tmp:
+        app = crear_demo(Path(tmp))
         puerto = _puerto_libre()
         servidor = uvicorn.Server(uvicorn.Config(app, port=puerto, log_level="warning"))
         threading.Thread(target=servidor.run, daemon=True).start()

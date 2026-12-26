@@ -143,6 +143,9 @@ def test_la_pagina_se_sirve_sin_identidad(cliente: TestClient) -> None:
     r = cliente.get("/")
     assert r.status_code == 200
     assert "telegram-web-app.js" in r.text
+    assert "/static/app.mjs" in r.text
+    assert "/static/estilos.css" in r.text
+    assert "fonts.googleapis.com" not in r.text
 
 
 # --- opciones y presupuesto --------------------------------------------------------
