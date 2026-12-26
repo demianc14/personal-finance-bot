@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { crearApi, mensajeAlGuardar, SinRespuesta, unaVez }
+import { alFallarGuardado, crearApi, mensajeAlGuardar, SinRespuesta, unaVez }
   from "../../src/family_expense_bot/app/static/red.mjs";
 
 const responde = (status, cuerpo) => async () => new Response(cuerpo, { status });
@@ -9,7 +9,9 @@ const responde = (status, cuerpo) => async () => new Response(cuerpo, { status }
 test("pide con la firma de Telegram y manda el cuerpo como JSON", async () => {
   const pedidos = [];
   const api = crearApi("firma", async (ruta, opciones) => {
-    pedidos.push([ruta, opciones]);
+    const { signal, ...resto } = opciones;
+    assert.equal(signal.aborted, false);
+    pedidos.push([ruta, resto]);
     return new Response('{"ok":1}');
   });
   assert.deepEqual(await api("/api/opciones"), { ok: 1 });
@@ -62,4 +64,34 @@ test("después de un fallo se puede volver a intentar", async () => {
   const guardar = unaVez(async () => { n += 1; if (n === 1) throw new Error("no"); return n; });
   await assert.rejects(guardar(), { message: "no" });
   assert.equal(await guardar(), 2);
+});
+
+// Como `fetch`: al cortarlo rechaza, también a mitad del cuerpo.
+const hastaQueCorten = (signal) => new Promise((_, rechazar) => {
+  signal.addEventListener("abort", () => rechazar(signal.reason));
+});
+
+test("un servidor que no contesta se corta y no se sabe qué pasó", async () => {
+  const nunca = (_, { signal }) => hastaQueCorten(signal);
+  const aMedias = (status) => async (_, { signal }) =>
+    ({ ok: status < 400, status, json: () => hastaQueCorten(signal) });
+  for (const fetch of [nunca, aMedias(201), aMedias(422)]) {
+    await assert.rejects(crearApi("x", fetch, 5)("/api/gastos", {}), SinRespuesta);
+  }
+});
+
+test("si contesta a tiempo no se corta después", async () => {
+  let senal;
+  const api = crearApi("x", async (_, { signal }) => { senal = signal; return new Response("{}"); }, 5);
+  await api("/api/opciones");
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(senal.aborted, false);
+});
+
+test("solo se ofrece repetir si se sabe que no se guardó", () => {
+  assert.deepEqual(alFallarGuardado(new Error("no quedó registrado")),
+    { mensaje: "no quedó registrado", repetir: true });
+  const { mensaje, repetir } = alFallarGuardado(new SinRespuesta("x"));
+  assert.match(mensaje, /no sé si se guardó/);
+  assert.equal(repetir, false);
 });

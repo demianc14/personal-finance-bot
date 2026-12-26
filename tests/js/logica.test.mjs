@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  aviso, centavos, enLista, escrito, fechaDe, fechaLarga, fondoAlFinal, humano, leyenda, mes, nivel,
+  aviso, centavos, efecto, enLista, escrito, fechaDe, fechaLarga, fondoAlFinal, humano, leyenda, mes, nivel,
   plazo, queda, sinEmoji, tecla, usd, veredicto,
 } from "../../src/family_expense_bot/app/static/logica.mjs";
 
@@ -174,4 +174,17 @@ test("¿puedo?: sin bolsillo no hay contra qué comparar", () => {
   const v = veredicto(consulta({ veredicto: "sin_bolsillo", bolsillo: null, disponible_despues: null,
     reserva: null }), { categoria: "mesada" });
   assert.deepEqual([v.palabra, v.texto, v.partes], ["Sin bolsillo", "No cuenta en ningún bolsillo.", []]);
+});
+
+test("cuánto quedaría mientras se escribe el monto", () => {
+  const lujos = (disponible) => ({ etiqueta: "Lujos", disponible });
+  const dice = (disponible, monto) => efecto(lujos(disponible), monto);
+  assert.equal(dice("16.00", ""), "En Lujos quedan $16");
+  assert.equal(dice("16.00", "0."), "En Lujos quedan $16");
+  assert.equal(dice("16.00", "12"), "En Lujos quedarían $4");
+  assert.equal(dice("16.10", "0.2"), "En Lujos quedarían $15.90"); // En centavos, sin decimales de más.
+  assert.equal(dice("16.00", "16"), "En Lujos quedarían $0");
+  assert.equal(dice("16.00", "16.01"), "En Lujos te pasas por $0.01");
+  assert.equal(dice("-5.00", ""), "En Lujos gastaste $5 de más");
+  assert.equal(dice("-5.00", "8"), "En Lujos te pasas por $13");
 });

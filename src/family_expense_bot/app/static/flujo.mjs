@@ -1,7 +1,7 @@
 // Los pasos de ¿puedo?, de un gasto y de un ingreso. Sin pantalla: las vistas
 // dibujan `estado.vista` y avisan lo que pasó con `avanzar`.
 
-import { fechaDe, fondoAlFinal, humano, tecla } from "./logica.mjs";
+import { efecto, fechaDe, fondoAlFinal, humano, SE_REPARTE, SIN_BOLSILLO, tecla } from "./logica.mjs";
 
 const INICIAL = {
   origen: null, // El bolsillo desde el que se entró; null si se entró por los cuadros.
@@ -17,7 +17,7 @@ const INICIAL = {
   delFondo: false,
   prueba: "", // En ¿puedo?, el otro bolsillo contra el que se prueba. Dura hasta volver atrás.
   reemplaza: null,
-  cambiando: false, // Se volvió desde el detalle a cambiar la categoría o el monto.
+  antes: null, // El detalle desde el que se fue a cambiar la categoría o el monto: atrás lo devuelve.
 };
 
 export function nuevo(tipo, { bolsillo } = {}) {
@@ -81,7 +81,7 @@ function elegirCategoria(estado, { v, bolsillo, grupo }) {
   // Lo que era de la categoría anterior no pasa a la nueva.
   const otra = estado.categoria !== "" && estado.categoria !== v;
   const alDetalle =
-    estado.tipo !== "puedo" && estado.monto !== "" && (estado.cambiando || estado.reemplaza !== null);
+    estado.tipo !== "puedo" && estado.monto !== "" && (estado.antes !== null || estado.reemplaza !== null);
   const elegida = {
     ...estado,
     categoria: v,
@@ -90,13 +90,13 @@ function elegirCategoria(estado, { v, bolsillo, grupo }) {
     subcategoria: otra ? "" : estado.subcategoria,
     delFondo: otra ? false : estado.delFondo,
   };
-  return alDetalle ? { ...elegida, vista: "detalle", cambiando: false } : alMonto(elegida);
+  return alDetalle ? { ...elegida, vista: "detalle", antes: null } : alMonto(elegida);
 }
 
 function irA(estado, vista) {
   const cambia = vista === "categorias" || vista === "monto";
-  const cambiando = cambia && (estado.cambiando || estado.vista === "detalle");
-  return { ...(vista === "monto" ? alMonto(estado) : estado), vista, cambiando };
+  const desde = estado.vista === "detalle" ? estado : estado.antes;
+  return { ...(vista === "monto" ? alMonto(estado) : estado), vista, antes: cambia ? desde : null };
 }
 
 export function avanzar(estado, accion) {
@@ -123,9 +123,9 @@ export function avanzar(estado, accion) {
 
 /** El paso anterior. null = salir del camino. */
 export function atras(estado) {
-  const volver = (vista) => ({ ...estado, vista, cambiando: false });
+  const volver = (vista) => ({ ...estado, vista });
   const editando = estado.reemplaza !== null;
-  if (estado.cambiando && estado.categoria) return volver("detalle");
+  if (estado.antes) return estado.antes;
   switch (estado.vista) {
     case "confirmar":
       return volver("detalle");
@@ -192,6 +192,22 @@ export function destino(estado, opciones) {
   return estado.prueba || (estado.delFondo && marcador(opciones)) || estado.bolsillo;
 }
 
+/**
+ * Lo que va debajo del monto. `presupuesto` es la respuesta de /api/presupuesto. Si con
+ * eso no puede ser exacto no dice nada: al editar, el monto viejo ya está contado, y
+ * lo que queda es solo del mes de esa respuesta.
+ */
+export function efectoDelMonto(estado, opciones, { bolsillos, anio, mes }) {
+  if (esIngreso(estado)) return opciones.tiene_presupuesto ? SE_REPARTE : "";
+  const nombre = destino(estado, opciones);
+  if (!nombre) return SIN_BOLSILLO;
+  const bolsillo = bolsillos.find((b) => b.nombre === nombre);
+  const delMes = `${anio}-${String(mes).padStart(2, "0")}-`;
+  if (!bolsillo || estado.reemplaza !== null) return "";
+  if (!fechaDe(estado.dia, opciones.hoy, estado.otra).startsWith(delMes)) return "";
+  return efecto(bolsillo, estado.monto);
+}
+
 /** Si se ofrece "Sacarlo de mi fondo": la categoría tiene otro bolsillo, o ya salió de ahí. */
 export function puedeSerDelFondo(estado, opciones) {
   const fondo = marcador(opciones);
@@ -206,8 +222,8 @@ export function diaMarcado({ dia, otra }, hoy) {
 }
 
 /**
- * Los campos que espera la API, para consultar, previsualizar o guardar. Al
- * guardar, la pantalla agrega `confirmado` y `reemplaza` (de `estado.reemplaza`).
+ * Los campos que espera la API, para consultar o previsualizar. Para
+ * guardarlos falta `paraGuardar`.
  */
 export function cuerpo(estado, opciones) {
   const subcategoria = estado.subcategoria.trim();
@@ -224,4 +240,9 @@ export function cuerpo(estado, opciones) {
   else if (estado.categoria === opciones.fallback) bolsillo = estado.bolsillo || null;
   else if (estado.delFondo) bolsillo = marcador(opciones) || null;
   return { ...campos, bolsillo };
+}
+
+/** Lo que se revisó, con el "Sí, guardar" de la persona y, si es una edición, a cuál reemplaza. */
+export function paraGuardar(campos, { reemplaza }) {
+  return { ...campos, confirmado: true, reemplaza };
 }

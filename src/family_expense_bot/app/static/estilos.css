@@ -339,8 +339,10 @@ h1:focus { outline: none; }
   line-height: 1.15;
   font-weight: 700;
 }
-.comparar div { flex: 0 0 0px; min-width: 130px; padding: 14px 16px; }
-.comparar b { display: block; font-size: 22px; font-weight: 700; }
+.comparar div { flex: 0 0 0px; min-width: max-content; padding: 14px 16px; }
+/* Dos montos largos caben lado a lado. */
+.comparar b { --alto: 22px; --cabe: calc(var(--ancho) / 2 - 52px); line-height: 1.15; letter-spacing: -.02em; }
+.comparar span { display: block; min-width: 98px; }
 .queda { background: var(--bloque); }
 .compra { background: var(--fuerte); }
 .falta { background: var(--boton); color: var(--sobre-boton); }

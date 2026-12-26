@@ -3,9 +3,9 @@
 // en `flujo.mjs`. El veredicto lo da el servidor.
 
 import { verConfirmar, verDetalle, verListo } from "./detalle.mjs";
-import { atras, avanzar, casillas, cuerpo, destino, esIngreso, grupos, nuevo } from "./flujo.mjs";
+import { atras, avanzar, casillas, cuerpo, efectoDelMonto, esIngreso, grupos, nuevo } from "./flujo.mjs";
 import {
-  centavos, enLista, escrito, humano, monto, plazo, SE_REPARTE, SIN_BOLSILLO, usd, veredicto,
+  centavos, enLista, escrito, humano, monto, plazo, usd, veredicto,
 } from "./logica.mjs";
 import { boton, crecer, el, numero, pedir, ponerNumero, sinToques, teclado, vibrar } from "./piezas.mjs";
 import { SinRespuesta } from "./red.mjs";
@@ -58,14 +58,16 @@ function salir(ctx, { reemplaza, origen }) {
 }
 
 /** Lleva el estado de un paso a otro. Cada vista recibe el `camino` y devuelve su nodo. */
-function recorrer(ctx, inicial, { bolsillos, dias_restantes: diasRestantes }) {
+function recorrer(ctx, inicial, presupuesto) {
   const camino = {
     ctx,
     estado: inicial,
-    diasRestantes,
+    presupuesto,
     revision: null, // Lo último que revisó el servidor: es lo que se muestra y lo que se guarda.
     recibo: null, // Lo que contestó al guardar.
     guardando: false,
+    incierto: false, // No se supo si se guardó: solo queda ir a mirar el historial.
+    refrescado: null, // Lo que la vista actualiza si cambian las opciones.
 
     /** Cambia el estado sin volver a dibujar. */
     anotar(accion) {
@@ -81,24 +83,31 @@ function recorrer(ctx, inicial, { bolsillos, dias_restantes: diasRestantes }) {
       camino.dibujar();
     },
     dibujar(evento) {
+      camino.refrescado = null;
       camino.mostrar(VISTAS[camino.estado.vista](camino), evento);
     },
     mostrar(vista, evento) {
-      ctx.mostrar(vista, enElMenu(camino.estado) ? { menu: "puedo" } : { atras: camino.volver });
+      const refrescado = () => camino.refrescado?.();
+      const salida = enElMenu(camino.estado) ? { menu: "puedo" } : { atras: camino.volver };
+      ctx.mostrar(vista, { ...salida, refrescado });
       if (evento) crecer(vista, evento);
       else sinToques(vista);
     },
     volver() {
       // Irse mientras guarda dejaría sin saber que se guardó, y se anotaría dos veces.
       if (camino.guardando) return;
+      if (camino.incierto) {
+        ctx.ir("historial");
+        return;
+      }
       const { estado } = camino;
       const previo = atras(estado);
       if (previo) camino.ir(previo);
-      else if (estado.vista === "categorias" && esIngresoNuevo(estado)) camino.ir(nuevo("gasto"));
+      else if (estado.vista === "categorias" && esIngresoNuevo(estado)) ctx.abrirCamino(nuevo("gasto"));
       else camino.salir();
     },
     salir: () => salir(ctx, camino.estado),
-    bolsillo: (nombre) => bolsillos.find((b) => b.nombre === nombre),
+    bolsillo: (nombre) => presupuesto.bolsillos.find((b) => b.nombre === nombre),
   };
   camino.dibujar();
 }
@@ -152,7 +161,7 @@ function verMapa(camino) {
 
   if (!consulta) {
     const pie = el("div", "pie corto");
-    pie.append(boton("segundo", "Anotar un ingreso", () => camino.ir(nuevo("ingreso"))));
+    pie.append(boton("segundo", "Anotar un ingreso", () => camino.ctx.abrirCamino(nuevo("ingreso"))));
     vista.append(pie);
   }
   return vista;
@@ -162,7 +171,7 @@ function verCategorias(camino) {
   const { ctx: { opciones }, estado } = camino;
   const todos = grupos(opciones, estado.tipo);
   // Al cambiar la categoría se ven todas: puede que la correcta sea de otro bolsillo.
-  const cambia = !esIngreso(estado) && (estado.cambiando || estado.reemplaza !== null);
+  const cambia = !esIngreso(estado) && (estado.antes || estado.reemplaza !== null);
   const grupo = todos.find((g) => g.bolsillo === estado.grupo) ?? todos[0];
 
   const vista = el("div", "vista");
@@ -187,7 +196,7 @@ function bajadaDeCategorias(camino, { bolsillo: nombre }) {
   const bolsillo = camino.bolsillo(nombre);
   if (!bolsillo) return ""; // Sin sueldo no hay cuánto queda.
   if (bolsillo.excedido) return `Gastaste ${deMas(bolsillo)} de más`;
-  return `Quedan ${monto(bolsillo.disponible)} ${plazo(camino.diasRestantes)}`;
+  return `Quedan ${monto(bolsillo.disponible)} ${plazo(camino.presupuesto.dias_restantes)}`;
 }
 
 function rejilla(camino, grupo) {
@@ -213,29 +222,21 @@ function verMonto(camino) {
     if (consulta) consultar(camino);
     else camino.hacer({ t: "ir", vista: "detalle" });
   });
+  const queda = el("p", "efecto");
+  queda.setAttribute("aria-live", "polite");
   // Se cambia en su lugar: volver a dibujar movería el foco en cada tecla.
   const poner = () => {
     ponerNumero(cifra, escrito(camino.estado.monto));
+    queda.textContent = efectoDelMonto(camino.estado, camino.ctx.opciones, camino.presupuesto);
     seguir.disabled = centavos(camino.estado.monto) === 0;
   };
+  camino.refrescado = poner;
   poner();
-  vista.append(cifra, el("p", "efecto", bajadaDeMonto(camino)), teclado((v) => {
+  vista.append(cifra, queda, teclado((v) => {
     camino.anotar({ t: "tecla", v });
     poner();
   }), seguir);
   return vista;
-}
-
-function bajadaDeMonto(camino) {
-  const { ctx: { opciones }, estado } = camino;
-  if (esIngreso(estado)) return opciones.tiene_presupuesto ? SE_REPARTE : "";
-  const nombre = destino(estado, opciones);
-  if (!nombre) return SIN_BOLSILLO;
-  const bolsillo = camino.bolsillo(nombre);
-  if (!bolsillo) return "";
-  return bolsillo.excedido
-    ? `En ${bolsillo.etiqueta} gastaste ${deMas(bolsillo)} de más`
-    : `En ${bolsillo.etiqueta} quedan ${monto(bolsillo.disponible)}`;
 }
 
 // --- La respuesta de ¿puedo? ---
@@ -264,7 +265,7 @@ function verRespuesta(camino, r) {
     for (const p of dice.partes) {
       const parte = el("div", p.clase);
       parte.style.flexGrow = p.centavos;
-      parte.append(el("b", "", usd(p.centavos)), el("span", "", p.texto));
+      parte.append(numero("b", "", usd(p.centavos)), el("span", "", p.texto));
       partes.append(parte);
     }
     vista.append(partes);
@@ -281,7 +282,7 @@ function verRespuesta(camino, r) {
   }
   fin.append(boton("segundo", "Cerrar", () => {
     if (estado.origen) camino.salir();
-    else camino.ir(nuevo("puedo"));
+    else camino.ctx.abrirCamino(nuevo("puedo"));
   }));
   vista.append(fin);
   return vista;

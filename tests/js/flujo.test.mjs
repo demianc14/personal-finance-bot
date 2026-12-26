@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  atras, avanzar, casillas, cuerpo, destino, diaMarcado, editar, grupos, nuevo, puedeSerDelFondo,
+  atras, avanzar, casillas, cuerpo, destino, diaMarcado, editar, efectoDelMonto, grupos, nuevo, paraGuardar,
+  puedeSerDelFondo,
 } from "../../src/family_expense_bot/app/static/flujo.mjs";
 
 // Con la forma de /api/opciones; datos inventados.
@@ -367,4 +368,64 @@ test("otros se abre en una casilla por bolsillo, con el fondo al final", () => {
 test("el otros de un ingreso no pregunta por bolsillos", () => {
   const [unico] = grupos(OPC, "ingreso");
   assert.deepEqual(casillas(unico, OPC, "ingreso").map((c) => c.texto), ["Bono", "Otros"]);
+});
+
+test("atrás al cambiar algo desde el detalle deja lo que había", () => {
+  const nuevoGasto = pasos(nuevo("gasto"), cat("comida_fuera", "lujos"), tec("1"), tec("2"),
+    ir("detalle"), campo("descripcion", "tacos"), campo("delFondo", true));
+  for (const detalle of [nuevoGasto, editar("gasto", GASTO, OPC)]) {
+    const borrado = pasos(detalle, ir("monto"), ...Array(5).fill(tec("borrar")));
+    assert.equal(borrado.monto, "");
+    assert.deepEqual(atras(borrado), detalle);
+    assert.deepEqual(atras(pasos(detalle, ir("monto"), tec("7"))), detalle);
+    assert.deepEqual(atras(avanzar(detalle, ir("categorias"))), detalle);
+    // Seguir sí lo cambia, y después atrás ya no lo deshace.
+    const seguido = pasos(detalle, ir("monto"), tec("7"), ir("detalle"));
+    assert.equal(seguido.monto, "7");
+    assert.notEqual(atras(seguido)?.monto, detalle.monto);
+  }
+});
+
+const MES = {
+  anio: 2026, mes: 12, bolsillos: [
+    { nombre: "lujos", etiqueta: "Lujos", disponible: "16.00" },
+    { nombre: "fondo", etiqueta: "Fondo personal", disponible: "65.00" },
+  ],
+};
+
+test("el monto dice cómo queda el bolsillo del que sale", () => {
+  const dice = (e, mes = MES) => efectoDelMonto(e, OPC, mes);
+  const e = pasos(nuevo("gasto"), cat("comida_fuera", "lujos"), tec("9"));
+  assert.equal(dice(e), "En Lujos quedarían $7");
+  assert.equal(dice(avanzar(e, campo("delFondo", true))), "En Fondo personal quedarían $56");
+  assert.equal(dice(avanzar(e, cat("mesada", ""))), "No cuenta en ningún bolsillo");
+  assert.equal(dice(e, { bolsillos: [] }), ""); // Sin sueldo.
+});
+
+test("si no puede ser exacto, el monto no dice nada", () => {
+  const dice = (e, opciones = OPC) => efectoDelMonto(e, opciones, MES);
+  // Al editar, el monto viejo ya está contado.
+  assert.equal(dice(avanzar(editar("gasto", GASTO, OPC), ir("monto"))), "");
+  // Un gasto de otro mes no sale de lo que queda este.
+  const e = pasos(nuevo("gasto"), cat("comida_fuera", "lujos"), tec("9"), ir("detalle"));
+  const viejo = pasos(e, campo("dia", "otro"), campo("otra", "2026-11-30"), ir("monto"));
+  assert.equal(dice(viejo), "");
+  // Cambió el mes con la app abierta: lo que queda es del anterior.
+  assert.equal(dice(e, { ...OPC, hoy: "2027-01-01" }), "");
+});
+
+test("un ingreso se reparte, si hay sueldo", () => {
+  const e = pasos(nuevo("ingreso"), cat("bono", ""), tec("9"));
+  assert.equal(efectoDelMonto(e, { ...OPC, tiene_presupuesto: true }, MES), "Se reparte entre tus bolsillos");
+  assert.equal(efectoDelMonto(e, { ...OPC, tiene_presupuesto: false }, { bolsillos: [] }), "");
+});
+
+test("al guardar va el sí de la persona y a cuál reemplaza", () => {
+  const deNuevo = pasos(nuevo("gasto"), cat("comida_fuera", "lujos"), tec("9"));
+  const campos = cuerpo(deNuevo, OPC);
+  assert.deepEqual(paraGuardar(campos, deNuevo), { ...campos, confirmado: true, reemplaza: null });
+  // Sigue siendo el mismo gasto aunque se le cambie todo.
+  const editado = pasos(editar("gasto", GASTO, OPC), ir("categorias"), cat("alimentacion", "necesarios"),
+    ir("monto"), tec("8"), ir("detalle"), ir("confirmar"));
+  assert.equal(paraGuardar(cuerpo(editado, OPC), editado).reemplaza, 7);
 });

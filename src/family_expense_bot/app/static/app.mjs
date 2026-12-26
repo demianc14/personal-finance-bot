@@ -21,7 +21,9 @@ const pantalla = document.getElementById("pantalla");
 const menu = document.getElementById("menu");
 
 let volver = null;
+let alRefrescar = null;
 let ultimoPedido = 0;
+let ultimoAplicado = 0;
 
 const SECCIONES = {
   sueldo: () => verSueldo(ctx),
@@ -37,13 +39,15 @@ const ctx = {
 
   /**
    * Cambia de pantalla. `menu` es la sección que se marca abajo (sin ella, el menú
-   * se esconde) y `atras`, lo que hace el botón Atrás de Telegram.
+   * se esconde) y `atras`, lo que hace el botón Atrás de Telegram. `refrescado` avisa
+   * que las opciones son nuevas (puede ser otro día) mientras la pantalla sigue ahí.
    */
-  mostrar(nodo, { menu: seccion = null, atras = null } = {}) {
+  mostrar(nodo, { menu: seccion = null, atras = null, refrescado = null } = {}) {
     pantalla.replaceChildren(nodo);
     pantalla.scrollTop = 0;
     marcarMenu(seccion);
     volver = atras;
+    alRefrescar = refrescado;
     if (atras) tg.BackButton?.show();
     else tg.BackButton?.hide();
     // Para que un lector de pantalla lea dónde quedó.
@@ -69,8 +73,11 @@ const ctx = {
     ultimoPedido += 1;
     const pedido = ultimoPedido;
     const opciones = await ctx.api("/api/opciones");
-    // Si después se pidieron otras, estas ya son viejas.
-    if (pedido === ultimoPedido) ctx.opciones = opciones;
+    // Si ya llegó la respuesta de un pedido posterior, estas son viejas.
+    if (pedido < ultimoAplicado) return;
+    ultimoAplicado = pedido;
+    ctx.opciones = opciones;
+    alRefrescar?.();
   },
 };
 
@@ -81,6 +88,16 @@ function pendiente(titulo, opciones) {
   cabeza.append(el("h1", "", titulo), el("p", "", "Esta pantalla todavía no está lista."));
   vista.append(cabeza);
   ctx.mostrar(vista, opciones);
+}
+
+/** La app volvió a la vista: pudo pasar la medianoche. */
+async function despertar() {
+  if (document.hidden || !ctx.opciones) return;
+  try {
+    await ctx.refrescar();
+  } catch {
+    // Nadie pidió nada: se sigue con lo que había, y "Revisar" vuelve a pedirlas.
+  }
 }
 
 function armarMenu() {
@@ -122,6 +139,8 @@ async function iniciar() {
   tg.expand();
   pintarBarras();
   tg.BackButton?.onClick(() => volver?.());
+  document.addEventListener("visibilitychange", despertar);
+  tg.onEvent?.("activated", despertar);
   ctx.api = crearApi(tg.initData, (...args) => fetch(...args));
   ctx.nombre = tg.initDataUnsafe?.user?.first_name ?? ""; // Solo para mostrar.
   armarMenu();

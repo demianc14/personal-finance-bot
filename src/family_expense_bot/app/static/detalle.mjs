@@ -1,10 +1,10 @@
 // El final de anotar: el detalle, la confirmación y lo guardado. Cada vista recibe el
 // `camino` (ver `camino.mjs`) y devuelve su nodo.
 
-import { cuerpo, diaMarcado, esIngreso, nuevo, puedeSerDelFondo } from "./flujo.mjs";
+import { cuerpo, diaMarcado, esIngreso, nuevo, paraGuardar, puedeSerDelFondo } from "./flujo.mjs";
 import { fechaLarga, humano, monto, SE_REPARTE, SIN_BOLSILLO, sinEmoji } from "./logica.mjs";
 import { boton, el, numero, vibrar } from "./piezas.mjs";
-import { mensajeAlGuardar, SinRespuesta, unaVez } from "./red.mjs";
+import { alFallarGuardado, unaVez } from "./red.mjs";
 
 const SUGERENCIAS = 8;
 const DIAS = [["hoy", "Hoy"], ["ayer", "Ayer"], ["otro", "Otro día"]];
@@ -39,7 +39,7 @@ export function verDetalle(camino) {
   const fin = el("div", "fin");
   if (puedeSerDelFondo(estado, opciones)) fin.append(interruptorDelFondo(camino));
   const error = aviso();
-  const revisar = boton("principal", "Revisar", unaVez(() => previsualizar(camino, vista, revisar, error)));
+  const revisar = boton("principal", "Revisar", () => previsualizar(camino, vista, revisar, error));
   fin.append(...campoDia(camino), error, revisar);
   vista.append(fin);
   return vista;
@@ -117,50 +117,52 @@ function interruptorDelFondo(camino) {
 }
 
 function campoDia(camino) {
-  const { hoy } = camino.ctx.opciones;
-  const fecha = entrada(camino, "otra", { type: "date", max: hoy });
+  const hoy = () => camino.ctx.opciones.hoy; // Puede cambiar con la pantalla abierta.
+  const fecha = entrada(camino, "otra", { type: "date" });
   const rotulo = rotulado("Fecha", fecha);
   const dias = el("div", "segmentos");
   dias.setAttribute("role", "group");
   dias.setAttribute("aria-label", "Cuándo");
   const marcar = () => {
-    const marcado = diaMarcado(camino.estado, hoy);
+    const marcado = diaMarcado(camino.estado, hoy());
     for (const b of dias.children) b.setAttribute("aria-pressed", String(b.dataset.dia === marcado));
     rotulo.hidden = marcado !== "otro";
+    fecha.max = hoy();
     fecha.value = camino.estado.otra;
   };
   for (const [v, texto] of DIAS) {
     const dia = boton("", texto, () => {
-      camino.anotar({ t: "dia", v, hoy });
+      camino.anotar({ t: "dia", v, hoy: hoy() });
       marcar();
     });
     dia.dataset.dia = v;
     dias.append(dia);
   }
   marcar();
+  camino.refrescado = marcar;
   return [dias, rotulo];
 }
 
 /** No guarda nada. Si algo no cuadra se queda en el detalle, con todo lo escrito. */
 async function previsualizar(camino, vista, revisar, error) {
   const { ctx, estado } = camino;
-  const campos = cuerpo(estado, ctx.opciones);
   error.textContent = "";
-  if (!campos.fecha) {
-    avisar(error, "Elige la fecha.");
-    return;
-  }
-  revisar.setAttribute("aria-busy", "true");
+  // Quieto mientras se revisa: lo que se confirma es lo que está escrito.
+  const campos = [...vista.querySelectorAll("input, button:not(.volver)")];
+  for (const campo of campos) campo.disabled = true;
   try {
-    const r = await ctx.api(`${ruta(estado)}/previsualizar`, campos);
-    // Se fue a otra pantalla, o cambió algo mientras tanto: esto ya no es lo que quiere guardar.
-    if (!vista.isConnected || camino.estado !== estado) return;
-    camino.revision = { campos, movimiento: r[estado.tipo], bolsillo: r.bolsillo };
+    await ctx.refrescar(); // "Hoy" es el día en que se revisa, aunque la app lleve horas abierta.
+    const datos = cuerpo(estado, ctx.opciones);
+    if (!datos.fecha) throw new Error("Elige la fecha.");
+    const r = await ctx.api(`${ruta(estado)}/previsualizar`, datos);
+    if (!vista.isConnected) return; // Se fue a otra pantalla.
+    camino.revision = { campos: datos, movimiento: r[estado.tipo], bolsillo: r.bolsillo };
     camino.hacer({ t: "ir", vista: "confirmar" });
   } catch (e) {
-    if (vista.isConnected) avisar(error, e.message);
-  } finally {
-    revisar.removeAttribute("aria-busy");
+    if (!vista.isConnected) return;
+    for (const campo of campos) campo.disabled = false;
+    revisar.focus({ preventScroll: true });
+    avisar(error, e.message);
   }
 }
 
@@ -181,13 +183,17 @@ export function verConfirmar(camino) {
   const filas = el("dl", "filas");
   const fila = (nombre, valor) => {
     const nodo = el("div");
-    nodo.append(el("dt", "", nombre), el("dd", "", valor));
+    const dato = el("dd", "", valor);
+    nodo.append(el("dt", "", nombre), dato);
     filas.append(nodo);
+    return dato;
   };
   if (estado.descripcion.trim()) fila("Qué", movimiento.descripcion);
   const { categoria, subcategoria } = movimiento;
   fila("Categoría", subcategoria ? `${humano(categoria)}, ${subcategoria}` : humano(categoria));
-  fila("Fecha", fechaLarga(movimiento.fecha, opciones.hoy));
+  // La fecha revisada no se mueve; si cambia el día, deja de llamarse "Hoy".
+  const fecha = fila("Fecha", fechaLarga(movimiento.fecha, opciones.hoy));
+  camino.refrescado = () => { fecha.textContent = fechaLarga(movimiento.fecha, camino.ctx.opciones.hoy); };
   vista.append(filas);
 
   const error = aviso();
@@ -214,19 +220,18 @@ async function guardar(camino, { si, corregir, error }) {
   si.setAttribute("aria-busy", "true");
   corregir.disabled = true;
   try {
-    camino.recibo = await ctx.api(ruta(estado), {
-      ...revision.campos, confirmado: true, reemplaza: estado.reemplaza,
-    });
+    camino.recibo = await ctx.api(ruta(estado), paraGuardar(revision.campos, estado));
   } catch (e) {
     camino.guardando = false;
     si.removeAttribute("aria-busy");
     corregir.disabled = false;
-    if (e instanceof SinRespuesta) {
-      // Puede que sí se haya guardado: se manda a mirar, no a repetir.
+    const { mensaje, repetir } = alFallarGuardado(e);
+    if (!repetir) { // Puede que sí se haya guardado: se manda a mirar.
+      camino.incierto = true;
       si.replaceWith(boton("principal", "Ver mi historial", () => ctx.ir("historial")));
       corregir.remove();
     }
-    avisar(error, mensajeAlGuardar(e));
+    avisar(error, mensaje);
     vibrar("notificationOccurred", "error");
     return;
   }

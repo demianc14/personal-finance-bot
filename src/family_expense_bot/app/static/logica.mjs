@@ -110,6 +110,16 @@ export function plazo(dias) {
   return `para ${dias} ${dias === 1 ? "día" : "días"}`;
 }
 
+/** Lo que le pasa a un bolsillo con el monto que se está escribiendo. El sí o el no lo da el servidor. */
+export function efecto({ etiqueta, disponible }, escribiendo) {
+  const gasto = centavos(escribiendo);
+  const despues = centavos(disponible) - gasto;
+  if (gasto === 0) {
+    return despues < 0 ? `En ${etiqueta} gastaste ${usd(-despues)} de más` : `En ${etiqueta} quedan ${usd(despues)}`;
+  }
+  return despues < 0 ? `En ${etiqueta} te pasas por ${usd(-despues)}` : `En ${etiqueta} quedarían ${usd(despues)}`;
+}
+
 const ATRAS_EN_DIAS = { hoy: 0, ayer: 1, anteayer: 2 };
 
 /** La fecha ISO de "hoy", "ayer", "anteayer" u "otro". En UTC, para que no la mueva el huso. */

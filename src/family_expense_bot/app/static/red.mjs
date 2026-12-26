@@ -3,8 +3,13 @@
 /** No hubo respuesta del servidor: no se sabe qué pasó allá. */
 export class SinRespuesta extends Error {}
 
-export function crearApi(initData, fetch) {
+const LIMITE = 20_000;
+
+/** `limite`: milisegundos para la respuesta entera, con su cuerpo. */
+export function crearApi(initData, fetch, limite = LIMITE) {
   return async (ruta, cuerpo) => {
+    const corte = new AbortController();
+    const reloj = setTimeout(() => corte.abort(), limite);
     let r;
     let datos;
     try {
@@ -15,10 +20,17 @@ export function crearApi(initData, fetch) {
           ...(cuerpo ? { "Content-Type": "application/json" } : {}),
         },
         body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+        signal: corte.signal,
       });
-      datos = await r.json().catch(() => null);
+      datos = await r.json().catch((causa) => {
+        if (corte.signal.aborted) throw causa;
+        return null;
+      });
     } catch (causa) {
-      throw new SinRespuesta("No hay conexión con el servidor.", { cause: causa });
+      const mensaje = corte.signal.aborted ? "El servidor no respondió." : "No hay conexión con el servidor.";
+      throw new SinRespuesta(mensaje, { cause: causa });
+    } finally {
+      clearTimeout(reloj);
     }
     if (r.ok && datos !== null) return datos;
     const detalle = datos?.detail;
@@ -47,4 +59,9 @@ export function mensajeAlGuardar(error) {
     return "Se cortó la conexión y no sé si se guardó. Mira tu historial antes de intentarlo de nuevo.";
   }
   return error.message;
+}
+
+/** Qué decir cuando falla un guardado, y si se puede repetir: solo si se sabe que no se guardó. */
+export function alFallarGuardado(error) {
+  return { mensaje: mensajeAlGuardar(error), repetir: !(error instanceof SinRespuesta) };
 }
