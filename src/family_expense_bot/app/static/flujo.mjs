@@ -75,6 +75,8 @@ function elegirDia(estado, { v, hoy }) {
   return { ...estado, dia: "otro", otra: sirve ? estado.otra : fechaDe("anteayer", hoy) };
 }
 
+export const esIngreso = ({ tipo }) => tipo === "ingreso";
+
 function elegirCategoria(estado, { v, bolsillo, grupo }) {
   // Lo que era de la categoría anterior no pasa a la nueva.
   const otra = estado.categoria !== "" && estado.categoria !== v;

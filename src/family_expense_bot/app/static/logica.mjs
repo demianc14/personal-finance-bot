@@ -17,6 +17,9 @@ export function usd(cantidad) {
   return `${cantidad < 0 ? "−" : ""}$${entero}${decimales}`;
 }
 
+/** "31.50", como lo manda el servidor → "$31.50". */
+export const monto = (texto) => usd(centavos(texto));
+
 /** El monto después de tocar una tecla: "0" a "9", "." o "borrar". */
 export function tecla(monto, k) {
   if (k === "borrar") return monto.slice(0, -1);
@@ -41,6 +44,9 @@ export function humano(nombre) {
   const s = nombre.replace(/_/g, " ").replace(/cion\b/g, "ción");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+export const SIN_BOLSILLO = "No cuenta en ningún bolsillo";
+export const SE_REPARTE = "Se reparte entre tus bolsillos";
 
 /** ["mesada", "otros"] → "Mesada y otros". */
 export function enLista(nombres) {
@@ -141,7 +147,7 @@ export function veredicto(r, { categoria, prueba = "" }) {
     consulta: `${usd(compra)} en ${humano(categoria).toLowerCase()}`,
     alternativa: "",
   };
-  if (!r.bolsillo) return { ...base, texto: "No cuenta en ningún bolsillo.", partes: [] };
+  if (!r.bolsillo) return { ...base, texto: `${SIN_BOLSILLO}.`, partes: [] };
 
   const { etiqueta } = r.bolsillo;
   if (prueba) base.consulta = `${usd(compra)} de tu ${etiqueta.toLowerCase()}`;

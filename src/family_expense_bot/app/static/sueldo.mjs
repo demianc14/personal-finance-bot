@@ -2,14 +2,13 @@
 
 import { nuevo } from "./flujo.mjs";
 import {
-  aviso, centavos, fondoAlFinal, humano, leyenda, mes, nivel, plazo, queda, usd,
+  aviso, centavos, fondoAlFinal, humano, leyenda, mes, monto, nivel, plazo, queda, usd,
 } from "./logica.mjs";
 import { barra, boton, crecer, el, numero, pedir } from "./piezas.mjs";
 
 const MENU = { menu: "sueldo" };
 const AVISOS = { rapido: "Vas más rápido que el mes", pasado: "Te pasaste" };
 
-const monto = (texto) => usd(centavos(texto));
 const sinSigno = (texto) => usd(Math.abs(centavos(texto)));
 
 export function verSueldo(ctx) {
