@@ -133,10 +133,36 @@ test("editar un gasto de comida pagado del fondo", () => {
 });
 
 test("editar conserva la fecha, sea hoy, ayer u otro día", () => {
-  for (const [fecha, dia] of [["2026-12-26", "hoy"], ["2026-12-25", "ayer"], ["2026-10-01", "otro"]]) {
+  for (const fecha of ["2026-12-26", "2026-12-25", "2026-10-01"]) {
     const e = editar("gasto", { ...GASTO, fecha }, OPC);
-    assert.equal(e.dia, dia);
+    assert.deepEqual([e.dia, e.otra], ["otro", fecha]);
     assert.equal(cuerpo(e, OPC).fecha, fecha);
+  }
+});
+
+test("editar no mueve el gasto aunque pase la medianoche antes de guardar", () => {
+  const e = editar("gasto", { ...GASTO, fecha: "2026-12-31" }, { ...OPC, hoy: "2026-12-31" });
+  assert.equal(cuerpo(e, { ...OPC, hoy: "2027-01-01" }).fecha, "2026-12-31");
+  // Si la persona elige otro día, vale lo que eligió.
+  const hoy = avanzar(e, campo("dia", "hoy"));
+  assert.equal(cuerpo(hoy, { ...OPC, hoy: "2027-01-01" }).fecha, "2027-01-01");
+});
+
+test("una descripción que salió sola se vuelve a derivar", () => {
+  for (const [subcategoria, descripcion] of [[null, "Comida fuera"], ["Tacos", "Tacos"]]) {
+    const e = editar("gasto", { ...GASTO, subcategoria, descripcion }, OPC);
+    assert.equal(e.descripcion, "");
+    assert.equal(cuerpo(e, OPC).descripcion, descripcion);
+    const otra = pasos(e, ir("categorias"), cat("alimentacion", "necesarios"));
+    assert.equal(cuerpo(otra, OPC).descripcion, "Alimentación");
+  }
+});
+
+test("una descripción escrita se conserva al editar", () => {
+  // Con subcategoría, el nombre de la categoría no es lo que saldría solo.
+  for (const [subcategoria, descripcion] of [[null, "x"], ["Tacos", "Comida fuera"]]) {
+    const e = editar("gasto", { ...GASTO, subcategoria, descripcion }, OPC);
+    assert.equal(cuerpo(e, OPC).descripcion, descripcion);
   }
 });
 
@@ -148,6 +174,12 @@ test("editar un otros sin bolsillo lo pide", () => {
   const elegido = avanzar(e, cat("otros", "lujos"));
   assert.deepEqual([elegido.vista, elegido.descripcion], ["detalle", "x"]);
   assert.equal(cuerpo(elegido, OPC).bolsillo, "lujos");
+});
+
+test("al pedir el bolsillo, la subcategoría solo sigue con otros", () => {
+  const e = editar("gasto", { ...GASTO, categoria: "otros", subcategoria: "Varios" }, OPC);
+  assert.equal(avanzar(e, cat("otros", "lujos")).subcategoria, "Varios");
+  assert.equal(avanzar(e, cat("comida_fuera", "lujos")).subcategoria, "");
 });
 
 test("editar un otros con bolsillo lo conserva", () => {

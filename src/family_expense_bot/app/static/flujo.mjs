@@ -34,19 +34,22 @@ export function editar(tipo, movimiento, opciones) {
   const respaldo = tipo === "gasto" && categoria === opciones.fallback;
   // Un "otros" que vino del chat sin bolsillo: hay que pedirlo antes de seguir.
   const falta = respaldo && !elegido;
+  const subcategoria = movimiento.subcategoria || "";
+  // La que salió sola al guardar se vuelve a derivar: así sigue a la categoría nueva.
+  const sola = movimiento.descripcion === (subcategoria || humano(categoria));
   const propio = opciones.categorias.find((c) => c.nombre === categoria)?.bolsillo_nombre;
-  const dia = ["hoy", "ayer"].find((d) => fechaDe(d, opciones.hoy) === fecha) ?? "otro";
   return {
     ...INICIAL,
     tipo,
     vista: falta ? "categorias" : "detalle",
     bolsillo: tipo === "ingreso" ? "" : (respaldo ? elegido : propio) || "",
-    categoria: falta ? "" : categoria,
+    categoria,
     monto: movimiento.monto,
-    subcategoria: movimiento.subcategoria || "",
-    descripcion: movimiento.descripcion,
-    dia,
-    otra: dia === "otro" ? fecha : "",
+    subcategoria,
+    descripcion: sola ? "" : movimiento.descripcion,
+    // La fecha guardada, tal cual: "hoy" o "ayer" la moverían al pasar la medianoche.
+    dia: "otro",
+    otra: fecha,
     delFondo: tipo === "gasto" && !respaldo && Boolean(elegido),
     reemplaza: movimiento.id,
   };
