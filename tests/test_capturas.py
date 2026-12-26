@@ -42,3 +42,23 @@ def test_un_puerto_ocupado_se_dice_claro(capturas: ModuleType) -> None:
 def test_un_puerto_invalido_no_arranca(capturas: ModuleType, puerto: str) -> None:
     with pytest.raises(SystemExit):
         capturas.main(["--servir", puerto])
+
+
+def test_solo_se_abre_en_esta_maquina(
+    capturas: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    abiertas: list[str] = []
+    monkeypatch.setattr(capturas._Servidor, "run", lambda self: abiertas.append(self.config.host))
+    capturas.servir(capturas._puerto_libre())
+    assert abiertas == ["127.0.0.1"]
+
+
+def test_una_escena_que_no_existe_dice_cuales_hay(capturas: ModuleType, tmp_path: Path) -> None:
+    r = TestClient(capturas.crear_demo(tmp_path)).get("/demo/registrar")
+    assert r.status_code == 404
+    assert "sueldo" in r.json()["detail"]
+
+
+def test_lo_extremo_llega_al_limite_de_la_app(capturas: ModuleType) -> None:
+    assert len(capturas.LARGA) == 200
+    assert " " not in capturas.LARGA

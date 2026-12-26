@@ -634,7 +634,7 @@ def test_sin_cruzar_no_avisa(cliente: TestClient, avisos: list[tuple[int, str]])
 def test_la_alerta_usa_el_presupuesto_con_ingresos_extra(
     cliente: TestClient, repo: RepositorioGastos, avisos: list[tuple[int, str]]
 ) -> None:
-    """Con 150 extra, Lujos pasa de 240 a 270 y el 80% de 192 a 216: igual que en Bolsillos."""
+    """Con 150 extra, Lujos pasa de 240 a 270 y el 80% de 192 a 216: igual que en Mi sueldo."""
     _ya_guardado(repo, "180", "comida_fuera")
     r = cliente.post("/api/ingresos", json=_ingreso(confirmado=True), headers=_como(DEMIAN))
     assert r.status_code == 201

@@ -18,6 +18,7 @@ Cómo cambió el proyecto, cómo se decide si un gasto es confiable, cómo se gu
 | 12-nov | Esquema de la conciliación | Tres tablas nuevas (`estados_cuenta`, `movimientos`, `conciliaciones`) con las reglas dentro de la base. Detalle en [Almacenamiento](#almacenamiento). |
 | 14-nov | Ingesta de estados de cuenta | Un CSV del banco entra completo y verificado al centavo, o no entra. El formato de cada banco y las reglas de `tipo` son config. Detalle, límites y mensajes en [Conciliación](conciliacion.md). |
 | 11-nov | Nombre nuevo | El repo pasa de `family-expense-bot` a `personal-finance-bot`, y entra la conciliación de estados de cuenta: captura verificada, conciliación en SQL y análisis en Power BI. |
+| 26-dic | Pantallas nuevas | La Mini App cambia de diseño y se organiza alrededor del sueldo. Es la primera de cinco etapas, y las tres primeras van antes que el resto de la conciliación. Detalle en [Pantallas de la Mini App](#pantallas-de-la-mini-app-26-dic-2026). |
 
 **Por qué cambió el nombre, y qué no cambió.** "Family" quedó de la primera
 etapa; hoy el usuario soy yo. Se renombró solo el repo de GitHub, que redirige
@@ -463,6 +464,34 @@ guardarlas. Ojo: la prueba real mostró que n8n no las borra al terminar, solo
 las marca como borradas; los datos siguen en la base local hasta la purga
 física, cerca de una hora después (`EXECUTIONS_DATA_HARD_DELETE_BUFFER`). Las
 fallidas se guardan a propósito, para depurarlas, y se purgan a los 7 días.
+
+## Pantallas de la Mini App (26-dic-2026)
+
+Las pantallas se rehicieron sobre las mismas reglas: la base no cambió, y el
+servidor solo agregó lo gastado por categoría y la ruta `/static`. Cómo se usa y
+qué hace cada archivo está en [Mini App](mini-app.md).
+
+- **Módulos en vez de una sola página.** Todo vivía en un `index.html` de 1.117
+  líneas, y para probar una regla había que abrir la pantalla. Ahora los montos,
+  los pasos y los errores de red van en módulos que no tocan la pantalla y se
+  prueban con node. Las vistas solo dibujan. Son módulos del navegador, sin
+  framework ni compilación: no hay dependencias nuevas ni un paso más al desplegar.
+- **Los archivos se piden siempre de nuevo** (`no-cache`), para que después de
+  actualizar no se mezclen módulos de dos versiones.
+- **Solo tema claro.** La versión anterior seguía el tema de Telegram. El diseño
+  nuevo se pensó en rosa y blanco, y un tema oscuro hay que diseñarlo aparte. Se
+  pierde hasta entonces.
+- **La letra va dentro de la app.** Gabarito se sirve desde `/static`, sin pedirla
+  a otro servidor. Su licencia (OFL) está al lado, en `gabarito-OFL.md`.
+- **El número grande resta los gastos sin bolsillo.** Sin eso, después de una
+  mesada diría que queda plata que ya salió.
+- **El fondo va al final, y solo en la app.** El orden de los bolsillos en
+  `categories.yaml` decide a cuál le tocan los centavos que sobran al repartir, y
+  n8n usa ese mismo archivo. Por eso se reordena al mostrar y el yaml no se toca.
+  "Deudas y cuotas" es igual: solo cambia cómo se lee `deudas_cuotas`.
+- **"No sé si se guardó" es una respuesta.** Si se corta la conexión o pasan 20
+  segundos, el gasto puede haber quedado guardado. Ofrecer "Reintentar" ahí lo
+  anotaría dos veces, así que la app lo dice y manda al historial.
 
 ## Hosting
 

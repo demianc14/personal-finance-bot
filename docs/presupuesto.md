@@ -102,7 +102,7 @@ el aviso llega igual, como notificación de Telegram:
   repite avisos, y quien ya iba en 85% no vuelve a recibir el del 80%. Si un
   gasto cruza los dos umbrales de una vez, llega solo el del 100%.
 - **El porcentaje es sobre el presupuesto con ingresos extra.** La alerta usa
-  el mismo `resumen_presupuesto` que la pestaña Bolsillos: con $150 extra,
+  el mismo `resumen_presupuesto` que Mi sueldo, en la Mini App: con $150 extra,
   Lujos pasa de $240 a $270 y el 80% de $192 a $216.
 - **Editar no repite un aviso.** Al editar, el "antes" es el bolsillo con el
   gasto viejo (`ya_contaba`): corregir la descripción no avisa; subir el monto

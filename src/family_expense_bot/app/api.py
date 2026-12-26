@@ -138,7 +138,7 @@ class Anular(BaseModel):
 
 
 HISTORIAL = 60
-"""Cuántos gastos muestra la pestaña Gastos. Para una persona son varias semanas."""
+"""Cuántos gastos, y cuántos ingresos, muestra Historial. Para una persona son varias semanas."""
 
 
 def _dinero(monto: Decimal) -> str:
