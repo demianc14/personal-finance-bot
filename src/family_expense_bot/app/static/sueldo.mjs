@@ -1,7 +1,9 @@
 // Mi sueldo, la pantalla principal, y un bolsillo por dentro.
 
 import { nuevo } from "./flujo.mjs";
-import { aviso, centavos, humano, leyenda, mes, nivel, plazo, queda, usd } from "./logica.mjs";
+import {
+  aviso, centavos, fondoAlFinal, humano, leyenda, mes, nivel, plazo, queda, usd,
+} from "./logica.mjs";
 import { barra, boton, crecer, el, numero, pedir } from "./piezas.mjs";
 
 const MENU = { menu: "sueldo" };
@@ -50,12 +52,13 @@ function mostrarSueldo(ctx, datos) {
   const cabeza = el("div", "cabeza");
   cabeza.append(
     saludo(ctx),
-    numero("strong", "total", usd(queda(datos.bolsillos))),
+    numero("strong", "total", usd(queda(datos))),
     el("p", "", leyenda(datos)),
   );
 
   const bloque = el("div", "bloque");
-  for (const b of datos.bolsillos.filter((b) => b.se_gasta)) {
+  const deGasto = datos.bolsillos.filter((b) => b.se_gasta);
+  for (const b of fondoAlFinal(deGasto, ctx.opciones)) {
     bloque.append(filaBolsillo(b, mes(datos), (evento) => {
       crecer(mostrarBolsillo(ctx, datos, b), evento);
     }));
@@ -84,7 +87,9 @@ function filaSinBolsillo(datos) {
   const fila = el("div", "fila suelta");
   const nombre = el("span", "nombre", "Sin bolsillo");
   nombre.append(el("small", "", datos.categorias_sin_bolsillo.map(humano).join(", ")));
-  fila.append(nombre, numero("b", "", monto(datos.sin_bolsillo)));
+  const cuanto = numero("b", "", monto(datos.sin_bolsillo));
+  cuanto.append(el("small", "", "gastaste"));
+  fila.append(nombre, cuanto);
   return fila;
 }
 

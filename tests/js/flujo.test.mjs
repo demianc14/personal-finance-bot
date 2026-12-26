@@ -239,6 +239,11 @@ test("los grupos salen de las opciones, con lo que no tiene bolsillo al final", 
   );
 });
 
+test("el fondo va después de los demás bolsillos aunque llegue antes", () => {
+  const opciones = { ...OPC, categorias: [...OPC.categorias].reverse() };
+  assert.deepEqual(grupos(opciones, "gasto").map((g) => g.bolsillo), ["lujos", "necesarios", "fondo", ""]);
+});
+
 test("mesada no se pregunta en puedo", () => {
   assert.deepEqual(grupos(OPC, "puedo").at(-1).categorias.map((c) => c.nombre), ["otros"]);
 });

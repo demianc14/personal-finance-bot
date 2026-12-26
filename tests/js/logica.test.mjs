@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  aviso, centavos, fechaDe, humano, leyenda, mes, nivel, plazo, queda, tecla, usd,
+  aviso, centavos, fechaDe, fondoAlFinal, humano, leyenda, mes, nivel, plazo, queda, tecla, usd,
 } from "../../src/family_expense_bot/app/static/logica.mjs";
 
 test("montos", () => {
@@ -30,6 +30,7 @@ test("teclado", () => {
 test("nombres como se leen", () => {
   assert.equal(humano("educacion"), "Educación");
   assert.equal(humano("comida_fuera"), "Comida fuera");
+  assert.equal(humano("deudas_cuotas"), "Deudas y cuotas");
 });
 
 test("el día del mes sale de los días que faltan", () => {
@@ -45,11 +46,24 @@ test("ritmo: justo en el ritmo no avisa", () => {
 });
 
 test("lo que queda no cuenta el ahorro y resta lo pasado", () => {
-  assert.equal(queda([
+  const bolsillos = [
     { se_gasta: false, disponible: "360.00" },
     { se_gasta: true, disponible: "100.10" },
     { se_gasta: true, disponible: "-0.30" },
-  ]), 9980);
+  ];
+  assert.equal(queda({ bolsillos, sin_bolsillo: "0.00" }), 9980);
+  // Lo que no cuenta en ningún bolsillo también salió del sueldo.
+  assert.equal(queda({ bolsillos, sin_bolsillo: "20.05" }), 7975);
+  assert.equal(queda({ bolsillos, sin_bolsillo: "100.00" }), -20);
+});
+
+test("el fondo va después de los demás bolsillos, sin mover el resto", () => {
+  const opciones = { bolsillos_con_marcador: [{ nombre: "b" }] };
+  const orden = (...nombres) =>
+    fondoAlFinal(nombres.map((nombre) => ({ nombre })), opciones).map((x) => x.nombre).join("");
+  assert.equal(orden("c", "b", "a"), "cab");
+  assert.equal(orden("c", "a"), "ca");
+  assert.equal(fondoAlFinal([{ z: "b" }, { z: "a" }], opciones, (x) => x.z)[0].z, "a");
 });
 
 test("el nivel va de 0 a 100", () => {

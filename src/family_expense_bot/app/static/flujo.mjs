@@ -1,7 +1,7 @@
 // Los pasos de ¿puedo?, de un gasto y de un ingreso. Sin pantalla: las vistas
 // dibujan `estado.vista` y avisan lo que pasó con `avanzar`.
 
-import { fechaDe, humano, tecla } from "./logica.mjs";
+import { fechaDe, fondoAlFinal, humano, tecla } from "./logica.mjs";
 
 const INICIAL = {
   origen: null, // El bolsillo desde el que se entró; null si se entró por los cuadros.
@@ -121,7 +121,7 @@ export function atras(estado) {
   }
 }
 
-/** Las categorías para elegir, agrupadas por bolsillo en el orden en que llegan. */
+/** Las categorías para elegir, agrupadas por bolsillo, con el fondo después de los demás. */
 export function grupos(opciones, tipo) {
   if (tipo === "ingreso") {
     return [{ bolsillo: "", etiqueta: "Ingreso", categorias: opciones.categorias_ingreso }];
@@ -143,7 +143,8 @@ export function grupos(opciones, tipo) {
     }
     porBolsillo.get(c.bolsillo_nombre).categorias.push(c);
   }
-  return [...porBolsillo.values(), sueltas].filter((g) => g.categorias.length);
+  const conBolsillo = fondoAlFinal([...porBolsillo.values()], opciones, (g) => g.bolsillo);
+  return [...conBolsillo, sueltas].filter((g) => g.categorias.length);
 }
 
 /**

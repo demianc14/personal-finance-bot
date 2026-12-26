@@ -68,21 +68,33 @@ export function barra(porcentaje) {
   return nodo;
 }
 
-/** La pantalla nueva crece desde donde se tocó. Se llama después de mostrarla. */
+const CRECE_EN = 440;
+
+/**
+ * La pantalla nueva crece desde donde se tocó. Se llama después de mostrarla.
+ * Mientras tanto no recibe toques: el segundo de un doble toque caería en un
+ * botón que la persona todavía no vio, también sin animación.
+ */
 export function crecer(nodo, evento) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const recibir = () => { nodo.style.pointerEvents = ""; };
+  nodo.style.pointerEvents = "none";
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    setTimeout(recibir, CRECE_EN);
+    return;
+  }
   const caja = nodo.getBoundingClientRect();
   // Con el teclado no hay punto: `detail` es 0 y crece desde el centro.
   const x = evento?.detail ? evento.clientX - caja.left : caja.width / 2;
   const y = evento?.detail ? evento.clientY - caja.top : caja.height / 2;
   const radio = Math.hypot(caja.width, caja.height);
-  nodo.animate(
+  const animacion = nodo.animate(
     [
       { clipPath: `circle(40px at ${x}px ${y}px)` },
       { clipPath: `circle(${radio}px at ${x}px ${y}px)` },
     ],
-    { duration: 440, easing: "cubic-bezier(.16,1,.3,1)" },
+    { duration: CRECE_EN, easing: "cubic-bezier(.16,1,.3,1)" },
   );
+  animacion.finished.then(recibir, recibir); // Si se cancela, también.
 }
 
 /** La vibración de Telegram, donde la haya: `vibrar("notificationOccurred", "success")`. */
@@ -112,14 +124,22 @@ function fallo(mensaje, reintentar) {
 export async function pedir(ctx, opciones, pedido, dibujar) {
   const espera = cargando();
   ctx.mostrar(espera, opciones);
+  const avisar = (mensaje) => {
+    if (!espera.isConnected) return;
+    ctx.mostrar(fallo(mensaje, () => pedir(ctx, opciones, pedido, dibujar)), opciones);
+  };
   let datos;
   try {
     datos = await pedido();
   } catch (error) {
-    if (espera.isConnected) {
-      ctx.mostrar(fallo(error.message, () => pedir(ctx, opciones, pedido, dibujar)), opciones);
-    }
+    avisar(error.message);
     return;
   }
-  if (espera.isConnected) await dibujar(datos);
+  if (!espera.isConnected) return;
+  try {
+    await dibujar(datos);
+  } catch (error) { // Un error nuestro: el detalle no le sirve a la persona.
+    console.error(error);
+    avisar("No pude mostrar esta pantalla.");
+  }
 }

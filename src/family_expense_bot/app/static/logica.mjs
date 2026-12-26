@@ -27,7 +27,11 @@ export function tecla(monto, k) {
   return /^\d{1,6}(\.\d{0,2})?$/.test(nuevo) ? nuevo : monto;
 }
 
+// Solo cambia cómo se lee: `categories.yaml` se comparte con n8n y allá no se toca.
+const SE_LEEN_DISTINTO = { deudas_cuotas: "Deudas y cuotas" };
+
 export function humano(nombre) {
+  if (Object.hasOwn(SE_LEEN_DISTINTO, nombre)) return SE_LEEN_DISTINTO[nombre];
   const s = nombre.replace(/_/g, " ").replace(/cion\b/g, "ción");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -44,10 +48,21 @@ export function aviso(bolsillo, { dia, dias }) {
   return rapido ? "rapido" : "";
 }
 
-export function queda(bolsillos) {
+/** Lo que queda por gastar. Lo que no tiene bolsillo también salió del sueldo: se resta. */
+export function queda({ bolsillos, sin_bolsillo: suelto }) {
   return bolsillos
     .filter((b) => b.se_gasta)
-    .reduce((suma, b) => suma + centavos(b.disponible), 0);
+    .reduce((suma, b) => suma + centavos(b.disponible), -centavos(suelto));
+}
+
+/**
+ * Los bolsillos en el orden de la app: el fondo (los que tienen marcador) después
+ * de los demás. El orden del yaml no se toca: con él se reparten los centavos.
+ */
+export function fondoAlFinal(lista, opciones, nombreDe = (b) => b.nombre) {
+  const fondos = new Set(opciones.bolsillos_con_marcador.map((b) => b.nombre));
+  const esFondo = (b) => fondos.has(nombreDe(b));
+  return [...lista.filter((b) => !esFondo(b)), ...lista.filter(esFondo)];
 }
 
 /** Porcentaje del bolsillo que todavía queda, de 0 a 100. */

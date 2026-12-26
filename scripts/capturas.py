@@ -14,6 +14,7 @@ instalado (la ruta de macOS es el default; `CHROME=...` la cambia).
 """
 
 import argparse
+import contextlib
 import hashlib
 import hmac
 import json
@@ -201,14 +202,24 @@ def _puerto(texto: str) -> int:
     return int(texto)
 
 
+class _Servidor(uvicorn.Server):
+    """Avisa cuando el puerto ya es suyo, no antes."""
+
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets)
+        if self.started:
+            url = f"http://127.0.0.1:{self.config.port}/demo/sueldo"
+            print(f"Abierta en {url} (Ctrl+C para cerrar)", flush=True)
+
+
 def servir(puerto: int) -> None:
     """Deja la app abierta con datos inventados, solo en esta máquina, hasta Ctrl+C."""
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", puerto)) == 0:
             sys.exit(f"El puerto {puerto} está ocupado: prueba con otro.")
-    with tempfile.TemporaryDirectory() as tmp:
-        print(f"Abierta en http://127.0.0.1:{puerto}/demo/sueldo (Ctrl+C para cerrar)", flush=True)
-        uvicorn.run(crear_demo(Path(tmp)), host="127.0.0.1", port=puerto, log_level="warning")
+    with tempfile.TemporaryDirectory() as tmp, contextlib.suppress(KeyboardInterrupt):
+        app = crear_demo(Path(tmp))
+        _Servidor(uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning")).run()
 
 
 def main(argumentos: Sequence[str] | None = None) -> None:
