@@ -180,6 +180,7 @@ def test_presupuesto_coincide_con_resumen_presupuesto(
         "disponible": "200.00",
         "excedido": False,
         "cantidad": 1,
+        "categorias": [{"nombre": "comida_fuera", "gastado": "40.00"}],
     }
     assert datos["dias_restantes"] == 11
 

@@ -9,6 +9,7 @@ import pytest
 from family_expense_bot.bot import mensajes
 from family_expense_bot.dashboard.presupuesto import (
     Alerta,
+    ResumenPresupuesto,
     Veredicto,
     alerta_tras_gasto,
     estado_tras_gasto,
@@ -45,7 +46,7 @@ def _gasto(
     )
 
 
-def _resumen(*gastos: GastoRegistrado, ingreso: str = "1200") -> object:
+def _resumen(*gastos: GastoRegistrado, ingreso: str = "1200") -> ResumenPresupuesto:
     return resumen_presupuesto(gastos, TAXONOMIA, "demian", Decimal(ingreso), 2026, 10)
 
 
@@ -88,6 +89,26 @@ def test_cada_gasto_cuenta_contra_su_bolsillo() -> None:
     assert por_nombre["ahorro"].asignado == Decimal("360.00")
     assert r.sin_bolsillo == Decimal("55")
     assert r.categorias_sin_bolsillo == ("otros", "mesada")
+
+
+def test_cada_bolsillo_dice_en_que_categorias_se_gasto() -> None:
+    r = _resumen(
+        _gasto("30", "comida_fuera", id=1),
+        _gasto("16", "comida_fuera", id=2),
+        _gasto("60", "ropa", id=3),
+        _gasto("20", "ropa", "camisa del fondo", id=4),  # el marcador la manda al fondo
+    )
+    assert r.bolsillo("lujos").por_categoria == (
+        ("ropa", Decimal("60")),
+        ("comida_fuera", Decimal("46")),
+    )
+    assert r.bolsillo("fondo").por_categoria == (("ropa", Decimal("20")),)
+    assert r.bolsillo("necesarios").por_categoria == ()
+
+
+def test_categorias_empatadas_van_por_nombre() -> None:
+    r = _resumen(_gasto("10", "ropa", id=1), _gasto("10", "comida_fuera", id=2))
+    assert [c for c, _ in r.bolsillo("lujos").por_categoria] == ["comida_fuera", "ropa"]
 
 
 def test_solo_cuentan_los_gastos_de_esa_persona_en_ese_mes() -> None:

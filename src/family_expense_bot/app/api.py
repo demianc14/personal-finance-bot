@@ -317,7 +317,16 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
             "ingreso": _dinero(resumen.ingreso),
             "ingreso_extra": _dinero(resumen.ingreso_extra),
             "dias_restantes": calendar.monthrange(hoy.year, hoy.month)[1] - hoy.day,
-            "bolsillos": [_estado(b) for b in resumen.bolsillos],
+            "bolsillos": [
+                _estado(b)
+                | {
+                    "categorias": [
+                        {"nombre": nombre, "gastado": _dinero(monto)}
+                        for nombre, monto in b.por_categoria
+                    ]
+                }
+                for b in resumen.bolsillos
+            ],
             "sin_bolsillo": _dinero(resumen.sin_bolsillo),
             "categorias_sin_bolsillo": list(resumen.categorias_sin_bolsillo),
         }
