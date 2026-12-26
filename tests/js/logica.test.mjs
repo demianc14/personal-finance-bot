@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import {
   aviso, centavos, conDetalle, conSigno, deDonde, dondeSeAnoto, efecto, enLista, escrito, fechaDe,
-  fechaLarga, fondoAlFinal, historial, humano, leyenda, mes, nivel, numeroGrande, plazo, POR_LISTA, queda, resumen, sinEmoji,
+  fechaLarga, fondoAlFinal, gastadoEn, historial, humano, leyenda, mes, nivel, numeroGrande, plazo, POR_LISTA, queda, resumen, sinEmoji,
   tecla, tituloDeDia, usd, veredicto,
 } from "../../src/family_expense_bot/app/static/logica.mjs";
 
@@ -105,6 +105,12 @@ test("por debajo de cero ya no queda: se gastó de más", () => {
 
 test("para cuántos días alcanza", () => {
   assert.deepEqual([5, 1, 0].map(plazo), ["para 5 días", "para 1 día", "para hoy"]);
+});
+
+test("lo gastado en un bolsillo", () => {
+  assert.equal(gastadoEn({ gastado: "163.50", cantidad: 3 }), "Llevas $163.50 en 3 gastos");
+  assert.equal(gastadoEn({ gastado: "1200.00", cantidad: 1 }), "Llevas $1,200 en 1 gasto");
+  assert.equal(gastadoEn({ gastado: "0.00", cantidad: 0 }), "");
 });
 
 test("el monto mientras se escribe", () => {

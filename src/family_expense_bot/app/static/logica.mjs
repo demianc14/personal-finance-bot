@@ -115,6 +115,12 @@ export function plazo(dias) {
   return `para ${dias} ${dias === 1 ? "día" : "días"}`;
 }
 
+/** "Llevas $163.50 en 3 gastos". Sin gastos no dice nada: ya lo dice el bloque vacío. */
+export function gastadoEn({ gastado, cantidad }) {
+  if (!cantidad) return "";
+  return `Llevas ${usd(centavos(gastado))} en ${cantidad} ${cantidad === 1 ? "gasto" : "gastos"}`;
+}
+
 /** Lo que le pasa a un bolsillo con el monto que se está escribiendo. El sí o el no lo da el servidor. */
 export function efecto({ etiqueta, disponible }, escribiendo) {
   const gasto = centavos(escribiendo);

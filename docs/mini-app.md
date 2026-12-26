@@ -16,8 +16,8 @@ mismo bot. Abajo tiene un menú con cuatro botones:
 - **Mi sueldo:** la pantalla principal. El número grande es lo que queda por
   gastar en el mes. Debajo va cada bolsillo, con lo que queda y una barra que se
   vacía, y al final la meta de ahorro. Los números salen del mismo
-  `resumen_presupuesto` de `/presupuesto`. Al tocar un bolsillo se ve en qué
-  categorías se fue: el alto de cada una es lo que se gastó en ella. Desde ahí
+  `resumen_presupuesto` de `/presupuesto`. Al tocar un bolsillo se ve cuánto
+  llevas gastado, en cuántos gastos y en qué categorías se fue: el alto de cada una es lo que se gastó en ella. Desde ahí
   se anota un gasto o se pregunta "¿puedo?" sin volver a elegir el bolsillo.
 - **¿Puedo?:** bolsillo, categoría y monto, y la respuesta de `evaluar_gasto`:
   "Sí", "Espera" o "No". Es la misma regla del ritmo que `/puedo`. Como no hay
@@ -266,9 +266,9 @@ Limitaciones:
   cambia ninguna regla del presupuesto, así que la paridad no se toca.
 - **El historial muestra los últimos 60 gastos y los últimos 60 ingresos**, sin
   filtro por mes ni búsqueda.
-- **Muestra menos números que la app anterior.** Ya no están el total gastado de
-  cada bolsillo, cuántos gastos tiene ni su porcentaje del ingreso, ni en qué día
-  del mes vas ("día 20 de 31"). El gastado y el porcentaje siguen en `/presupuesto`.
+- **Muestra menos números que la app anterior.** Ya no están el porcentaje
+  del ingreso de cada bolsillo ni en qué día del mes vas ("día 20 de 31"). El
+  porcentaje sigue en `/presupuesto`.
 - **No hay tema oscuro.** La app se ve clara aunque Telegram esté en oscuro.
 - **Editar crea un gasto nuevo**, con `origen = formulario` aunque el original
   haya entrado por el chat. El reporte de calidad no cambia hacia atrás: la

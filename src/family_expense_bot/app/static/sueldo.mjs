@@ -2,7 +2,7 @@
 
 import { nuevo } from "./flujo.mjs";
 import {
-  aviso, centavos, fondoAlFinal, humano, leyenda, mes, monto, nivel, numeroGrande, plazo, usd,
+  aviso, centavos, fondoAlFinal, gastadoEn, humano, leyenda, mes, monto, nivel, numeroGrande, plazo, usd,
 } from "./logica.mjs";
 import { barra, boton, crecer, el, numero, pedir } from "./piezas.mjs";
 
@@ -117,6 +117,8 @@ function mostrarBolsillo(ctx, datos, bolsillo) {
       ? "gastaste de más"
       : `quedan de ${monto(bolsillo.asignado)}, ${plazo(datos.dias_restantes)}`),
   );
+  const gastado = gastadoEn(bolsillo);
+  if (gastado) cabeza.append(el("p", "", gastado));
 
   const pie = el("div", "pie");
   pie.append(
