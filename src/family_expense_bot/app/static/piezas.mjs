@@ -40,9 +40,14 @@ export function icono(nombre) {
 
 /** Un monto grande que se achica para caber en su línea: `.numero` usa `--largo`. */
 export function numero(tag, clase, texto) {
-  const nodo = el(tag, `numero ${clase}`.trim(), texto);
-  nodo.style.setProperty("--largo", texto.length);
+  const nodo = el(tag, `numero ${clase}`.trim());
+  ponerNumero(nodo, texto);
   return nodo;
+}
+
+export function ponerNumero(nodo, texto) {
+  nodo.textContent = texto;
+  nodo.style.setProperty("--largo", texto.length);
 }
 
 /** El teclado de montos. Avisa "0" a "9", "." o "borrar", lo que espera `tecla`. */
@@ -69,19 +74,28 @@ export function barra(porcentaje) {
 }
 
 const CRECE_EN = 440;
+const DOBLE_TOQUE = 300;
+
+/**
+ * Una pantalla recién mostrada no recibe toques por un momento: el segundo de un
+ * doble toque caería en un botón que la persona todavía no vio.
+ */
+export function sinToques(nodo, ms = DOBLE_TOQUE) {
+  nodo.style.pointerEvents = "none";
+  setTimeout(() => { nodo.style.pointerEvents = ""; }, ms);
+}
 
 /**
  * La pantalla nueva crece desde donde se tocó. Se llama después de mostrarla.
- * Mientras tanto no recibe toques: el segundo de un doble toque caería en un
- * botón que la persona todavía no vio, también sin animación.
+ * Mientras tanto no recibe toques, tampoco sin animación.
  */
 export function crecer(nodo, evento) {
-  const recibir = () => { nodo.style.pointerEvents = ""; };
-  nodo.style.pointerEvents = "none";
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    setTimeout(recibir, CRECE_EN);
+    sinToques(nodo, CRECE_EN);
     return;
   }
+  const recibir = () => { nodo.style.pointerEvents = ""; };
+  nodo.style.pointerEvents = "none";
   const caja = nodo.getBoundingClientRect();
   // Con el teclado no hay punto: `detail` es 0 y crece desde el centro.
   const x = evento?.detail ? evento.clientX - caja.left : caja.width / 2;

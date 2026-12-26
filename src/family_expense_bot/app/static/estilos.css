@@ -150,7 +150,7 @@ h1:focus { outline: none; }
   font-weight: 600;
 }
 .principal { background: var(--boton); color: var(--sobre-boton); }
-.principal:disabled { opacity: .45; cursor: default; }
+.principal:disabled, .segundo:disabled, .principal[aria-busy] { opacity: .45; cursor: default; }
 .segundo { margin-top: 8px; background: var(--bloque); }
 .volver {
   align-self: flex-start;
@@ -264,3 +264,169 @@ h1:focus { outline: none; }
 .partes b { font-size: 22px; line-height: 1; font-weight: 700; }
 
 .pie { padding: 28px 18px 16px; }
+
+/* --- ¿Puedo? y anotar --- */
+
+.pie.corto { padding-top: 8px; }
+
+/* Cuadros de los bolsillos y casillas de categorías. */
+.cuadros, .casillas {
+  display: grid;
+  grid-auto-rows: minmax(var(--minimo), 1fr);
+  gap: 2px;
+  background: var(--fondo);
+}
+.cuadros { --minimo: 124px; grid-template-columns: 1fr 1fr; }
+.casillas { --minimo: 64px; }
+.en-dos { grid-template-columns: 1fr 1fr; }
+.cuadros button, .casillas button {
+  min-width: 0;
+  background: var(--bloque);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cuadros button {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+}
+.cuadros strong { font-size: 22px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; }
+.cuadros span { font-weight: 500; line-height: 1.2; }
+.cuadros b { --alto: 31px; --cabe: calc(var(--ancho) / 2 - 50px); line-height: 1.05; letter-spacing: -.03em; }
+.casillas button {
+  display: flex;
+  align-items: flex-end;
+  padding: 16px 12px;
+  font-size: 17px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+.cuadros button:active, .casillas button:active { background: var(--fuerte); }
+.titulo { margin: 16px 34px 8px; font-size: 16px; font-weight: 700; }
+.titulo + .casillas { flex: none; }
+
+/* Un paso: título, lo suyo y el botón abajo. */
+.paso { padding-bottom: 16px; }
+.paso > p, .centro p { font-weight: 600; overflow-wrap: anywhere; }
+.paso > .grande { margin: auto 0 0; padding-top: 12px; }
+.paso > .grande + .efecto { margin: 2px 0 auto; }
+.paso > .volver + h1 { overflow-wrap: anywhere; }
+.fin { margin-top: auto; padding-top: 16px; }
+.fin > p:not(.aviso) { margin-bottom: 12px; font-size: 16px; }
+.aviso { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.aviso:not(:empty) { margin: 12px 0; }
+
+/* La respuesta. El ancho de cada parte es dinero, con un mínimo para leerse. */
+.dentro .palabra {
+  --alto: 104px;
+  --cabe: calc(var(--ancho) - 36px);
+  margin-top: 4px;
+  font-size: min(var(--alto), calc(var(--cabe) / (var(--largo) * .56)));
+  line-height: .95;
+  letter-spacing: -.04em;
+}
+.paso .explica { margin-top: 12px; }
+.comparar + .explica { margin-top: 18px; }
+.comparar {
+  flex: none;
+  min-height: 96px;
+  display: flex;
+  margin-top: 20px;
+  border-radius: 22px;
+  overflow: hidden;
+  line-height: 1.15;
+  font-weight: 700;
+}
+.comparar div { flex: 0 0 0px; min-width: 130px; padding: 14px 16px; }
+.comparar b { display: block; font-size: 22px; font-weight: 700; }
+.queda { background: var(--bloque); }
+.compra { background: var(--fuerte); }
+.falta { background: var(--boton); color: var(--sobre-boton); }
+
+/* El detalle. */
+/* Con un monto muy largo, el monto baja de línea en vez de partir la categoría. */
+.resumen { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 8px; }
+.resumen h1 { max-width: 100%; margin: 0; overflow-wrap: anywhere; }
+.resumen > .cambiar { margin-left: auto; font-size: 40px; line-height: 1; letter-spacing: -.04em; }
+/* Se tocan para cambiarlos: el subrayado lo dice. */
+.cambiar {
+  min-height: 44px;
+  text-align: left;
+  font-weight: 700;
+  text-decoration: underline 3px var(--fuerte);
+  text-underline-offset: 5px;
+}
+.campo { display: block; margin-top: 14px; }
+.campo > span { display: block; margin-bottom: 6px; font-weight: 700; }
+.campo .campo { margin-top: 10px; }
+.entrada {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 14px;
+  background: var(--bloque);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.entrada::placeholder { color: var(--secundario); opacity: 1; font-weight: 500; }
+.entrada:focus-visible { outline: 3px solid var(--texto); outline-offset: -3px; }
+.fichas { display: flex; flex-wrap: wrap; gap: 6px; }
+.ficha {
+  max-width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 13px;
+  border-radius: 14px;
+  background: var(--bloque);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.segmentos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--bloque);
+}
+.segmentos button { min-height: 44px; border-radius: 12px; font-weight: 600; }
+.ficha[aria-pressed="true"], .segmentos [aria-pressed="true"] { background: var(--fuerte); font-weight: 700; }
+.interruptor {
+  min-height: 48px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--bloque);
+  font-weight: 600;
+}
+.interruptor input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--boton); }
+.interruptor:has(:focus-visible) { outline: 3px solid var(--texto); outline-offset: -3px; }
+.fin > .principal { margin-top: 10px; }
+
+/* Confirmar y guardado. */
+.confirma > .grande { margin: 20px 0 0; padding: 0; }
+.confirma > .grande + .efecto { margin: 4px 0 0; }
+.filas { margin: 14px 0 0; }
+.filas div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--fuerte);
+}
+.filas dt { flex: none; }
+.filas dd { min-width: 0; margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+.guardado h1 { font-size: 54px; letter-spacing: -.04em; }
+.centro { margin: auto 0; padding: 16px 0; }
+.centro .grande { --alto: 104px; }

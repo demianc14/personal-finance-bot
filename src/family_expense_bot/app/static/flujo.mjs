@@ -5,14 +5,17 @@ import { fechaDe, fondoAlFinal, humano, tecla } from "./logica.mjs";
 
 const INICIAL = {
   origen: null, // El bolsillo desde el que se entró; null si se entró por los cuadros.
+  grupo: "", // El cuadro que se abrió; con la categoría de respaldo, no es su bolsillo.
   bolsillo: "", // Con la categoría de respaldo, el bolsillo elegido.
   categoria: "",
   monto: "",
+  montoPrevio: false, // El monto ya estaba al llegar al teclado: el primer dígito lo reemplaza.
   subcategoria: "",
   descripcion: "",
   dia: "hoy",
   otra: "",
   delFondo: false,
+  prueba: "", // En ¿puedo?, el otro bolsillo contra el que se prueba. Dura hasta volver atrás.
   reemplaza: null,
   cambiando: false, // Se volvió desde el detalle a cambiar la categoría o el monto.
 };
@@ -24,6 +27,7 @@ export function nuevo(tipo, { bolsillo } = {}) {
     tipo,
     vista: conBolsillo || tipo === "ingreso" ? "categorias" : "mapa",
     origen: conBolsillo ? bolsillo : null,
+    grupo: conBolsillo ? bolsillo : "",
     bolsillo: conBolsillo ? bolsillo : "",
   };
 }
@@ -55,42 +59,57 @@ export function editar(tipo, movimiento, opciones) {
   };
 }
 
-function elegirCategoria(estado, { v, bolsillo }) {
+const alMonto = (estado) => ({ ...estado, vista: "monto", montoPrevio: estado.monto !== "" });
+
+function tocarTecla(estado, k) {
+  const reemplaza = estado.montoPrevio && /^\d$/.test(k);
+  const monto = tecla(reemplaza ? "" : estado.monto, k);
+  // Una tecla que no hizo nada (un segundo punto) no cuenta como haber empezado a editar.
+  const previo = estado.montoPrevio && !reemplaza && monto === estado.monto;
+  return { ...estado, monto, montoPrevio: previo };
+}
+
+function elegirDia(estado, { v, hoy }) {
+  if (v !== "otro") return { ...estado, dia: v };
+  const sirve = estado.otra && diaMarcado({ ...estado, dia: "otro" }, hoy) === "otro";
+  return { ...estado, dia: "otro", otra: sirve ? estado.otra : fechaDe("anteayer", hoy) };
+}
+
+function elegirCategoria(estado, { v, bolsillo, grupo }) {
   // Lo que era de la categoría anterior no pasa a la nueva.
   const otra = estado.categoria !== "" && estado.categoria !== v;
   const alDetalle =
     estado.tipo !== "puedo" && estado.monto !== "" && (estado.cambiando || estado.reemplaza !== null);
-  return {
+  const elegida = {
     ...estado,
     categoria: v,
+    grupo: grupo ?? estado.grupo,
     bolsillo: bolsillo ?? (otra ? "" : estado.bolsillo),
     subcategoria: otra ? "" : estado.subcategoria,
     delFondo: otra ? false : estado.delFondo,
-    vista: alDetalle ? "detalle" : "monto",
-    cambiando: alDetalle ? false : estado.cambiando,
   };
+  return alDetalle ? { ...elegida, vista: "detalle", cambiando: false } : alMonto(elegida);
 }
 
 function irA(estado, vista) {
   const cambia = vista === "categorias" || vista === "monto";
-  return {
-    ...estado,
-    vista,
-    cambiando: cambia && (estado.cambiando || estado.vista === "detalle"),
-  };
+  const cambiando = cambia && (estado.cambiando || estado.vista === "detalle");
+  return { ...(vista === "monto" ? alMonto(estado) : estado), vista, cambiando };
 }
 
 export function avanzar(estado, accion) {
   switch (accion.t) {
     case "bolsillo": {
       const limpio =
-        accion.v === estado.bolsillo ? {} : { categoria: "", subcategoria: "", delFondo: false };
-      return { ...estado, ...limpio, bolsillo: accion.v, vista: "categorias" };
+        accion.v === estado.grupo ? {} : { categoria: "", subcategoria: "", delFondo: false };
+      return { ...estado, ...limpio, grupo: accion.v, bolsillo: accion.v, vista: "categorias" };
     }
     case "categoria":
       return elegirCategoria(estado, accion);
     case "tecla":
-      return { ...estado, monto: tecla(estado.monto, accion.v) };
+      return tocarTecla(estado, accion.v);
+    case "dia":
+      return elegirDia(estado, accion);
     case "campo":
       return { ...estado, [accion.campo]: accion.v };
     case "ir":
@@ -109,9 +128,9 @@ export function atras(estado) {
     case "confirmar":
       return volver("detalle");
     case "respuesta":
-      return volver("monto");
+      return alMonto({ ...volver("monto"), prueba: "" });
     case "detalle":
-      return editando ? null : volver("monto");
+      return editando ? null : alMonto(volver("monto"));
     case "monto":
       return volver("categorias");
     case "categorias":
@@ -148,6 +167,43 @@ export function grupos(opciones, tipo) {
 }
 
 /**
+ * Lo que se puede tocar en un grupo. La categoría de respaldo no tiene bolsillo
+ * propio: sale una vez por cada bolsillo al que puede ir, y lo elige la persona.
+ */
+export function casillas({ bolsillo: grupo, categorias }, opciones, tipo) {
+  const esRespaldo = (c) => tipo !== "ingreso" && c.nombre === opciones.fallback;
+  const respaldo = categorias.filter(esRespaldo).flatMap((c) =>
+    fondoAlFinal(opciones.bolsillos_para_fallback, opciones).map((b) => {
+      const mio = opciones.bolsillos_con_marcador.some((m) => m.nombre === b.nombre) ? "mi " : "";
+      const texto = `${humano(c.nombre)}: de ${mio}${b.etiqueta.toLowerCase()}`;
+      return { v: c.nombre, bolsillo: b.nombre, grupo, texto };
+    }));
+  const propias = categorias.filter((c) => !esRespaldo(c))
+    .map((c) => ({ v: c.nombre, bolsillo: grupo, grupo, texto: humano(c.nombre) }));
+  return [...respaldo, ...propias];
+}
+
+const marcador = (opciones) => opciones.bolsillos_con_marcador[0]?.nombre ?? "";
+
+/** El bolsillo del que sale lo que se está anotando o consultando; "" si de ninguno. */
+export function destino(estado, opciones) {
+  return estado.prueba || (estado.delFondo && marcador(opciones)) || estado.bolsillo;
+}
+
+/** Si se ofrece "Sacarlo de mi fondo": la categoría tiene otro bolsillo, o ya salió de ahí. */
+export function puedeSerDelFondo(estado, opciones) {
+  const fondo = marcador(opciones);
+  if (!fondo || estado.tipo !== "gasto" || estado.categoria === opciones.fallback) return false;
+  return estado.delFondo || (estado.bolsillo !== "" && estado.bolsillo !== fondo);
+}
+
+/** Cuál de Hoy, Ayer u Otro día va marcado: una edición trae la fecha guardada. */
+export function diaMarcado({ dia, otra }, hoy) {
+  if (dia !== "otro") return dia;
+  return ["hoy", "ayer"].find((d) => fechaDe(d, hoy) === otra) ?? "otro";
+}
+
+/**
  * Los campos que espera la API, para consultar, previsualizar o guardar. Al
  * guardar, la pantalla agrega `confirmado` y `reemplaza` (de `estado.reemplaza`).
  */
@@ -162,7 +218,8 @@ export function cuerpo(estado, opciones) {
   };
   if (estado.tipo === "ingreso") return campos;
   let bolsillo = null;
-  if (estado.categoria === opciones.fallback) bolsillo = estado.bolsillo || null;
-  else if (estado.delFondo) bolsillo = opciones.bolsillos_con_marcador[0]?.nombre ?? null;
+  if (estado.prueba) bolsillo = estado.prueba;
+  else if (estado.categoria === opciones.fallback) bolsillo = estado.bolsillo || null;
+  else if (estado.delFondo) bolsillo = marcador(opciones) || null;
   return { ...campos, bolsillo };
 }

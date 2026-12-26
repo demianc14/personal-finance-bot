@@ -1,10 +1,11 @@
 // Arranque, menú y botón Atrás de Telegram. Las pantallas viven en sus módulos y
 // reciben `ctx`, lo único que comparten.
 
+import { abrirCamino } from "./camino.mjs";
 import { nuevo } from "./flujo.mjs";
 import { boton, el, icono, pedir } from "./piezas.mjs";
 import { crearApi } from "./red.mjs";
-import { verBolsillo, verSueldo } from "./sueldo.mjs";
+import { verSueldo } from "./sueldo.mjs";
 
 const COLOR_BARRAS = "#fbe6ec"; // El mismo de --fondo.
 
@@ -58,16 +59,9 @@ const ctx = {
     await SECCIONES[seccion]();
   },
 
-  // PROVISIONAL (tarea 5): acá va `camino.mjs`, que dibuja `estado.vista`.
+  /** ¿Puedo?, un gasto o un ingreso: un estado de `nuevo(...)` o de `editar(...)`. */
   abrirCamino(estado) {
-    const titulo = estado.tipo === "puedo" ? "¿Puedo?" : "Anotar un gasto";
-    if (estado.origen) {
-      pendiente(titulo, { atras: () => verBolsillo(ctx, estado.origen) });
-    } else if (estado.tipo === "puedo") {
-      pendiente(titulo, { menu: "puedo" });
-    } else {
-      pendiente(titulo, { atras: () => ctx.ir("sueldo") });
-    }
+    return abrirCamino(ctx, estado);
   },
 
   /** Vuelve a pedir `/api/opciones`: subcategorías nuevas, o el "hoy" tras la medianoche. */
@@ -80,11 +74,10 @@ const ctx = {
   },
 };
 
-// PROVISIONAL (tareas 5 y 6): se borra cuando estén las pantallas de verdad.
+// PROVISIONAL (tarea 6): se borra cuando esté el historial.
 function pendiente(titulo, opciones) {
   const vista = el("div", "vista");
   const cabeza = el("div", "cabeza dentro");
-  if (opciones.atras) cabeza.append(boton("volver", "Atrás", opciones.atras));
   cabeza.append(el("h1", "", titulo), el("p", "", "Esta pantalla todavía no está lista."));
   vista.append(cabeza);
   ctx.mostrar(vista, opciones);

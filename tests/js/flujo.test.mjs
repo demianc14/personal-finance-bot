@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  atras, avanzar, cuerpo, editar, grupos, nuevo,
+  atras, avanzar, casillas, cuerpo, destino, diaMarcado, editar, grupos, nuevo, puedeSerDelFondo,
 } from "../../src/family_expense_bot/app/static/flujo.mjs";
 
 // Con la forma de /api/opciones; datos inventados.
@@ -21,6 +21,11 @@ const OPC = {
   ],
   categorias_ingreso: [{ nombre: "bono", descripcion: "" }, { nombre: "otros", descripcion: "" }],
   bolsillos_con_marcador: [{ nombre: "fondo", etiqueta: "Fondo personal" }],
+  bolsillos_para_fallback: [
+    { nombre: "necesarios", etiqueta: "Necesarios" },
+    { nombre: "fondo", etiqueta: "Fondo personal" },
+    { nombre: "lujos", etiqueta: "Lujos" },
+  ],
 };
 
 const GASTO = {
@@ -252,4 +257,114 @@ test("un ingreso tiene sus propias categorías, en un solo grupo", () => {
   const [unico, ...resto] = grupos(OPC, "ingreso");
   assert.equal(resto.length, 0);
   assert.deepEqual([unico.bolsillo, unico.categorias.map((c) => c.nombre)], ["", ["bono", "otros"]]);
+});
+
+const teclear = (estado, teclas) => pasos(estado, ...[...teclas].map(tec));
+
+test("al volver a un monto escrito, el primer dígito lo reemplaza y borrar lo edita", () => {
+  const enDetalle = pasos(teclear(pasos(nuevo("gasto"), cat("comida_fuera", "lujos")), "12"), ir("detalle"));
+  const entradas = [
+    avanzar(enDetalle, ir("monto")), // Tocó el monto en el detalle.
+    atras(enDetalle),
+    avanzar(editar("gasto", { ...GASTO, monto: "12" }, OPC), ir("monto")),
+    avanzar(atras(atras(enDetalle)), cat("mesada", "")), // Cambió la categoría y vuelve al monto.
+  ];
+  for (const e of entradas) {
+    assert.deepEqual([e.vista, e.monto], ["monto", "12"]);
+    assert.equal(teclear(e, "45").monto, "45"); // Solo el primero reemplaza.
+    assert.equal(teclear(e, ".5").monto, "12.5"); // El punto agrega centavos.
+    assert.equal(pasos(e, tec("borrar"), tec("5")).monto, "15");
+  }
+});
+
+test("un monto cargado con centavos se puede cambiar", () => {
+  const e = avanzar(editar("gasto", GASTO, OPC), ir("monto"));
+  assert.equal(teclear(e, "73").monto, "73");
+  assert.equal(teclear(e, ".7").monto, "7"); // El punto no hace nada: ya tiene uno.
+  assert.equal(pasos(e, tec("borrar"), tec("9")).monto, "5.09");
+});
+
+test("escribir de corrido no pierde dígitos", () => {
+  const e = pasos(nuevo("gasto"), cat("comida_fuera", "lujos"));
+  assert.equal(teclear(e, "123456.78").monto, "123456.78");
+  assert.equal(pasos(teclear(e, "9"), tec("borrar"), tec("4"), tec("2")).monto, "42");
+});
+
+test("atrás desde el monto de otros vuelve al grupo en que estaba", () => {
+  const e = atras(pasos(nuevo("gasto"), { t: "bolsillo", v: "" }, cat("otros", "lujos")));
+  assert.deepEqual([e.vista, e.grupo], ["categorias", ""]);
+  // Y al pasar a Lujos por los cuadros ya no queda "otros" elegido.
+  const enLujos = avanzar(atras(e), { t: "bolsillo", v: "lujos" });
+  assert.deepEqual([enLujos.grupo, enLujos.categoria], ["lujos", ""]);
+});
+
+test("al cambiar a una categoría de otro grupo, atrás abre ese grupo", () => {
+  const detalle = pasos(nuevo("gasto", { bolsillo: "lujos" }), cat("comida_fuera", "lujos"), tec("9"),
+    ir("detalle"), ir("categorias"), { ...cat("alimentacion", "necesarios"), grupo: "necesarios" });
+  assert.deepEqual([atras(atras(detalle)).vista, atras(atras(detalle)).grupo], ["categorias", "necesarios"]);
+});
+
+test("probar con el fondo dura hasta volver atrás", () => {
+  for (const [categoria, bolsillo] of [["comida_fuera", "lujos"], ["otros", "necesarios"]]) {
+    const e = pasos(nuevo("puedo"), cat(categoria, bolsillo), tec("9"), ir("respuesta"),
+      campo("prueba", "fondo"));
+    assert.deepEqual([cuerpo(e, OPC).bolsillo, destino(e, OPC)], ["fondo", "fondo"]);
+    assert.equal(destino(atras(e), OPC), bolsillo);
+    assert.equal(cuerpo(atras(e), OPC).bolsillo, categoria === "otros" ? "necesarios" : null);
+  }
+});
+
+test("de qué bolsillo sale", () => {
+  const e = pasos(nuevo("gasto"), cat("comida_fuera", "lujos"));
+  assert.equal(destino(e, OPC), "lujos");
+  assert.equal(destino(avanzar(e, campo("delFondo", true)), OPC), "fondo");
+  assert.equal(destino(avanzar(e, cat("mesada", "")), OPC), "");
+  assert.equal(destino(avanzar(nuevo("ingreso"), cat("bono", "")), OPC), "");
+});
+
+test("sacarlo del fondo solo se ofrece si la categoría tiene otro bolsillo", () => {
+  const con = (v, bolsillo) => puedeSerDelFondo(avanzar(nuevo("gasto"), cat(v, bolsillo)), OPC);
+  assert.equal(con("comida_fuera", "lujos"), true);
+  assert.equal(con("personal", "fondo"), false);
+  assert.equal(con("mesada", ""), false);
+  assert.equal(con("otros", "lujos"), false);
+  assert.equal(puedeSerDelFondo(avanzar(nuevo("ingreso"), cat("bono", "")), OPC), false);
+  // Una mesada que el chat mandó al fondo: se tiene que poder ver y quitar.
+  const chat = editar("gasto", { ...GASTO, categoria: "mesada", bolsillo_elegido: "fondo" }, OPC);
+  assert.equal(puedeSerDelFondo(chat, OPC), true);
+  assert.equal(puedeSerDelFondo(chat, { ...OPC, bolsillos_con_marcador: [] }), false);
+});
+
+test("el día marcado sale de la fecha, también al editar", () => {
+  const marcado = (fecha) => diaMarcado(editar("gasto", { ...GASTO, fecha }, OPC), OPC.hoy);
+  assert.deepEqual(["2026-12-26", "2026-12-25", "2026-12-24"].map(marcado), ["hoy", "ayer", "otro"]);
+  assert.equal(diaMarcado(nuevo("gasto"), OPC.hoy), "hoy");
+});
+
+test("otro día empieza en anteayer y recuerda la fecha elegida", () => {
+  const dia = (v) => ({ t: "dia", v, hoy: OPC.hoy });
+  let e = avanzar(nuevo("gasto"), dia("otro"));
+  assert.deepEqual([e.dia, e.otra, diaMarcado(e, OPC.hoy)], ["otro", "2026-12-24", "otro"]);
+  e = pasos(e, campo("otra", "2026-12-01"), dia("ayer"), dia("otro"));
+  assert.equal(e.otra, "2026-12-01");
+  // Uno guardado hoy: "Otro día" tiene que cambiar de día.
+  const editado = editar("gasto", { ...GASTO, fecha: OPC.hoy }, OPC);
+  assert.equal(avanzar(editado, dia("otro")).otra, "2026-12-24");
+});
+
+test("otros se abre en una casilla por bolsillo, con el fondo al final", () => {
+  const sueltas = grupos(OPC, "gasto").at(-1);
+  assert.deepEqual(casillas(sueltas, OPC, "gasto"), [
+    { v: "otros", bolsillo: "necesarios", grupo: "", texto: "Otros: de necesarios" },
+    { v: "otros", bolsillo: "lujos", grupo: "", texto: "Otros: de lujos" },
+    { v: "otros", bolsillo: "fondo", grupo: "", texto: "Otros: de mi fondo personal" },
+    { v: "mesada", bolsillo: "", grupo: "", texto: "Mesada" },
+  ]);
+  assert.deepEqual(casillas(grupos(OPC, "gasto")[1], OPC, "gasto"),
+    [{ v: "comida_fuera", bolsillo: "lujos", grupo: "lujos", texto: "Comida fuera" }]);
+});
+
+test("el otros de un ingreso no pregunta por bolsillos", () => {
+  const [unico] = grupos(OPC, "ingreso");
+  assert.deepEqual(casillas(unico, OPC, "ingreso").map((c) => c.texto), ["Bono", "Otros"]);
 });

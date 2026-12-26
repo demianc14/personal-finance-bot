@@ -27,6 +27,12 @@ export function tecla(monto, k) {
   return /^\d{1,6}(\.\d{0,2})?$/.test(nuevo) ? nuevo : monto;
 }
 
+/** Lo que se va escribiendo, tal cual y con separador de miles: "1234." → "$1,234.". */
+export function escrito(monto) {
+  const [entero, ...decimales] = (monto || "0").split(".");
+  return "$" + [entero.replace(/\B(?=(\d{3})+$)/g, ","), ...decimales].join(".");
+}
+
 // Solo cambia cómo se lee: `categories.yaml` se comparte con n8n y allá no se toca.
 const SE_LEEN_DISTINTO = { deudas_cuotas: "Deudas y cuotas" };
 
@@ -34,6 +40,18 @@ export function humano(nombre) {
   if (Object.hasOwn(SE_LEEN_DISTINTO, nombre)) return SE_LEEN_DISTINTO[nombre];
   const s = nombre.replace(/_/g, " ").replace(/cion\b/g, "ción");
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** ["mesada", "otros"] → "Mesada y otros". */
+export function enLista(nombres) {
+  const textos = nombres.map((n, i) => (i ? humano(n).toLowerCase() : humano(n)));
+  const ultimo = textos.pop();
+  return textos.length ? `${textos.join(", ")} y ${ultimo}` : ultimo;
+}
+
+/** La app no usa emojis, y la línea del bolsillo es la misma que manda el bot. */
+export function sinEmoji(linea) {
+  return linea.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "");
 }
 
 /** En qué día del mes va la respuesta de /api/presupuesto, y cuántos tiene. */
@@ -86,10 +104,73 @@ export function plazo(dias) {
   return `para ${dias} ${dias === 1 ? "día" : "días"}`;
 }
 
-/** La fecha ISO de "hoy", "ayer" u "otro". Se calcula en UTC para que no la mueva el huso. */
+const ATRAS_EN_DIAS = { hoy: 0, ayer: 1, anteayer: 2 };
+
+/** La fecha ISO de "hoy", "ayer", "anteayer" u "otro". En UTC, para que no la mueva el huso. */
 export function fechaDe(dia, hoy, otra) {
   if (dia === "otro") return otra;
   const fecha = new Date(hoy + "T00:00:00Z");
-  if (dia === "ayer") fecha.setUTCDate(fecha.getUTCDate() - 1);
+  fecha.setUTCDate(fecha.getUTCDate() - ATRAS_EN_DIAS[dia]);
   return fecha.toISOString().slice(0, 10);
+}
+
+const MESES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** "Hoy, 26 de diciembre", "24 de diciembre", o con el año si no es el de hoy. */
+export function fechaLarga(iso, hoy) {
+  const [anio, numero, dia] = iso.split("-");
+  const deOtroAnio = anio === hoy.slice(0, 4) ? "" : ` de ${anio}`;
+  const fecha = `${Number(dia)} de ${MESES[numero - 1]}${deOtroAnio}`;
+  if (iso === hoy) return `Hoy, ${fecha}`;
+  return iso === fechaDe("ayer", hoy) ? `Ayer, ${fecha}` : fecha;
+}
+
+const PALABRAS = { si: "Sí", difiere: "Espera", no: "No" };
+
+/**
+ * Lo que dice la pantalla con una respuesta de /api/puedo. La decisión y los números
+ * son del servidor; acá solo se escriben. `prueba`: se consultó contra otro bolsillo.
+ */
+export function veredicto(r, { categoria, prueba = "" }) {
+  const compra = centavos(r.monto);
+  const base = {
+    palabra: PALABRAS[r.veredicto] ?? "Sin bolsillo",
+    consulta: `${usd(compra)} en ${humano(categoria).toLowerCase()}`,
+    alternativa: "",
+  };
+  if (!r.bolsillo) return { ...base, texto: "No cuenta en ningún bolsillo.", partes: [] };
+
+  const { etiqueta } = r.bolsillo;
+  if (prueba) base.consulta = `${usd(compra)} de tu ${etiqueta.toLowerCase()}`;
+  const despues = centavos(r.disponible_despues);
+  if (r.veredicto === "no") {
+    const hay = centavos(r.bolsillo.disponible);
+    const otro = r.alternativa;
+    const partes = [{ clase: "falta", centavos: -despues, texto: "faltan" }];
+    if (hay > 0) partes.unshift({ clase: "queda", centavos: hay, texto: "quedan" });
+    return {
+      ...base,
+      texto: (hay < 0 ? `En ${etiqueta} ya gastaste ${usd(-hay)} de más.` : `En ${etiqueta} te quedan ${usd(hay)}.`)
+        + ` Te pasarías por ${usd(-despues)}.`,
+      partes,
+      alternativa: otro
+        ? `En tu ${otro.etiqueta.toLowerCase()} sí alcanza: quedan ${usd(centavos(otro.disponible))}.`
+        : "",
+    };
+  }
+  const dias = r.dias_restantes;
+  const faltan = dias === 1 ? "al día que falta le tocan" : `a los ${dias} días que faltan les tocan`;
+  const ritmo = dias > 0 ? `, y ${faltan} ${usd(centavos(r.reserva))}` : "";
+  return {
+    ...base,
+    texto: (r.veredicto === "si" ? "Te alcanza." : "Alcanza, pero te deja corto.")
+      + ` Quedarías con ${usd(despues)}${ritmo}.`,
+    partes: [
+      { clase: "queda", centavos: despues, texto: "te quedarían" },
+      { clase: "compra", centavos: compra, texto: "la compra" },
+    ],
+  };
 }

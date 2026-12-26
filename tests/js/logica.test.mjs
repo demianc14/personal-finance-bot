@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  aviso, centavos, fechaDe, fondoAlFinal, humano, leyenda, mes, nivel, plazo, queda, tecla, usd,
+  aviso, centavos, enLista, escrito, fechaDe, fechaLarga, fondoAlFinal, humano, leyenda, mes, nivel,
+  plazo, queda, sinEmoji, tecla, usd, veredicto,
 } from "../../src/family_expense_bot/app/static/logica.mjs";
 
 test("montos", () => {
@@ -89,4 +90,88 @@ test("de dónde sale lo que queda", () => {
 
 test("para cuántos días alcanza", () => {
   assert.deepEqual([5, 1, 0].map(plazo), ["para 5 días", "para 1 día", "para hoy"]);
+});
+
+test("el monto mientras se escribe", () => {
+  assert.deepEqual(["", "0.", "12.5", "5.00", "123456.78"].map(escrito),
+    ["$0", "$0.", "$12.5", "$5.00", "$123,456.78"]);
+});
+
+test("la fecha como se lee", () => {
+  const hoy = "2026-01-01";
+  assert.equal(fechaLarga("2026-01-01", hoy), "Hoy, 1 de enero");
+  assert.equal(fechaLarga("2025-12-31", hoy), "Ayer, 31 de diciembre de 2025");
+  assert.equal(fechaLarga("2026-11-28", "2026-12-26"), "28 de noviembre");
+});
+
+test("nombres en una lista", () => {
+  assert.equal(enLista(["mesada", "otros"]), "Mesada y otros");
+  assert.equal(enLista(["otros"]), "Otros");
+  assert.equal(enLista(["mesada", "comida_fuera", "otros"]), "Mesada, comida fuera y otros");
+});
+
+test("la línea del servidor va sin su emoji y con todo lo demás", () => {
+  assert.equal(sinEmoji("⚠️ Lujos de diciembre: te pasaste $5.00."), "Lujos de diciembre: te pasaste $5.00.");
+  assert.equal(sinEmoji("Lujos de diciembre: quedan $16.00."), "Lujos de diciembre: quedan $16.00.");
+});
+
+// Con la forma de /api/puedo: los números son los del servidor y no se recalculan.
+const LUJOS = { nombre: "lujos", etiqueta: "Lujos", disponible: "16.00" };
+const FONDO = { nombre: "fondo", etiqueta: "Fondo personal", disponible: "65.00" };
+const consulta = (cambios) => ({
+  veredicto: "si", monto: "24.00", bolsillo: FONDO, disponible_despues: "41.00", reserva: "16.13",
+  dias_restantes: 5, alternativa: null, ...cambios,
+});
+
+test("¿puedo?: no, con otro bolsillo donde sí alcanza", () => {
+  const r = consulta({ veredicto: "no", bolsillo: LUJOS, disponible_despues: "-8.00", alternativa: FONDO });
+  assert.deepEqual(veredicto(r, { categoria: "ropa" }), {
+    palabra: "No",
+    consulta: "$24 en ropa",
+    texto: "En Lujos te quedan $16. Te pasarías por $8.",
+    partes: [
+      { clase: "queda", centavos: 1600, texto: "quedan" },
+      { clase: "falta", centavos: 800, texto: "faltan" },
+    ],
+    alternativa: "En tu fondo personal sí alcanza: quedan $65.",
+  });
+});
+
+test("¿puedo?: no, con el bolsillo ya pasado", () => {
+  const r = consulta({
+    veredicto: "no", bolsillo: { ...LUJOS, disponible: "-5.00" }, disponible_despues: "-29.00",
+  });
+  const v = veredicto(r, { categoria: "ropa" });
+  assert.equal(v.texto, "En Lujos ya gastaste $5 de más. Te pasarías por $29.");
+  assert.deepEqual(v.partes.map((p) => p.texto), ["faltan"]);
+  assert.equal(v.alternativa, "");
+});
+
+test("¿puedo?: espera y sí", () => {
+  const espera = veredicto(consulta({ veredicto: "difiere", disponible_despues: "21.50", reserva: "24.19",
+    monto: "10.00" }), { categoria: "alimentacion" });
+  assert.equal(espera.palabra, "Espera");
+  assert.equal(espera.consulta, "$10 en alimentación");
+  assert.equal(espera.texto,
+    "Alcanza, pero te deja corto. Quedarías con $21.50, y a los 5 días que faltan les tocan $24.19.");
+  const si = veredicto(consulta(), { categoria: "ropa", prueba: "fondo" });
+  assert.equal(si.palabra, "Sí");
+  assert.equal(si.consulta, "$24 de tu fondo personal");
+  assert.equal(si.texto, "Te alcanza. Quedarías con $41, y a los 5 días que faltan les tocan $16.13.");
+  assert.deepEqual(si.partes, [
+    { clase: "queda", centavos: 4100, texto: "te quedarían" },
+    { clase: "compra", centavos: 2400, texto: "la compra" },
+  ]);
+});
+
+test("¿puedo?: al final del mes no habla de días que no hay", () => {
+  const texto = (dias_restantes) => veredicto(consulta({ dias_restantes }), { categoria: "ropa" }).texto;
+  assert.equal(texto(0), "Te alcanza. Quedarías con $41.");
+  assert.equal(texto(1), "Te alcanza. Quedarías con $41, y al día que falta le tocan $16.13.");
+});
+
+test("¿puedo?: sin bolsillo no hay contra qué comparar", () => {
+  const v = veredicto(consulta({ veredicto: "sin_bolsillo", bolsillo: null, disponible_despues: null,
+    reserva: null }), { categoria: "mesada" });
+  assert.deepEqual([v.palabra, v.texto, v.partes], ["Sin bolsillo", "No cuenta en ningún bolsillo.", []]);
 });
