@@ -97,6 +97,19 @@ Una rama y una PR por tarea. Lo marcado **DECIDE DEMIAN** no se hace sin su resp
 
 Decidido el 26-dic: las etapas 1 a 3 van **antes que el resto de la tarea 4**. Una rama y una PR por etapa, y cada una sirve sola.
 
+Orden y versiones (27-dic). Los números de etapa son nombres: el estado de cuenta (5) va antes que la captura (4).
+
+| Versión | Qué trae |
+|---|---|
+| 2.0 | Etapa 1: pantallas nuevas |
+| 2.1 | Anotar con tus palabras dentro de la app: Gemini extrae, el código verifica y se confirma igual que siempre (reutiliza `parser.py`) |
+| 2.2 | Etapas 2 y 3: tu sueldo y tu tarjeta |
+| 2.3 | Etapa 5: el estado de cuenta de la tarjeta |
+| Sin versión | Etapa 4: captura (**DECIDE DEMIAN**) |
+| 3.0 | Web para el celular, sin Telegram: la real solo para su dueño, y una demo pública con datos inventados |
+
+Cada una pasa por su propio diseño antes de construirse. Posibilidad para más adelante, sin decidir: un chat sobre tu dinero, con números calculados por el código. Detalle en [`docs/decisiones.md`](docs/decisiones.md#versiones-hasta-dónde-llegó-cada-una-27-dic-2026).
+
 1. [ ] **Pantallas nuevas con lo que ya existe** (rama `mini-app-rosa`): Mi sueldo, un bolsillo, ¿puedo?, anotar, historial, editar y borrar. Hechas y con tests; falta probarlas en un celular dentro de Telegram y mergear.
 2. [ ] **Tu sueldo:** primera vez, sueldo, día de pago y reparto propio, desde la app.
 3. [ ] **Tu tarjeta:** forma de pago de cada gasto, cuánto queda hasta el próximo sueldo después de pagarla y cuánto se puede ahorrar. Los números se escriben a mano.
@@ -197,7 +210,7 @@ Regla: cada mejora es una PR chica; si el número empeora, se descarta y se docu
 
 ## Fase F. Consultas con herramientas: fuera de este repo
 
-Decidido el 10-nov: tool use, RAG y agentes van al proyecto del asistente académico, para que cada repo muestre algo distinto. Aquí no se hace.
+Decidido el 10-nov: tool use, RAG y agentes van al proyecto del asistente académico, para que cada repo muestre algo distinto. Aquí no se hace. El chat sobre tu dinero (27-dic) queda como posibilidad; hacerlo aquí pediría cambiar esta decisión.
 
 ## Fuera de alcance
 
@@ -206,7 +219,7 @@ Decidido el 10-nov: tool use, RAG y agentes van al proyecto del asistente acadé
 - Categorización de movimientos con LLM: primero reglas; el LLM solo si la medición muestra que hace falta y con OK de Demian.
 - OCR de fotos de recibos, fine-tuning, importar Excel de gastos, multi-moneda, multiusuario, WhatsApp.
 - Más trabajo en la versión n8n (queda congelada como segunda implementación).
-- Hosting en la nube: Funnel basta para una persona.
+- Hosting en la nube, hasta la versión 3.0: mientras se abra desde Telegram, Funnel basta para una persona.
 
 ## Criterio de "terminado"
 

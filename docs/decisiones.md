@@ -18,7 +18,7 @@ Cómo cambió el proyecto, cómo se decide si un gasto es confiable, cómo se gu
 | 12-nov | Esquema de la conciliación | Tres tablas nuevas (`estados_cuenta`, `movimientos`, `conciliaciones`) con las reglas dentro de la base. Detalle en [Almacenamiento](#almacenamiento). |
 | 14-nov | Ingesta de estados de cuenta | Un CSV del banco entra completo y verificado al centavo, o no entra. El formato de cada banco y las reglas de `tipo` son config. Detalle, límites y mensajes en [Conciliación](conciliacion.md). |
 | 11-nov | Nombre nuevo | El repo pasa de `family-expense-bot` a `personal-finance-bot`, y entra la conciliación de estados de cuenta: captura verificada, conciliación en SQL y análisis en Power BI. |
-| 26-dic | Pantallas nuevas | La Mini App cambia de diseño y se organiza alrededor del sueldo. Es la primera de cinco etapas, y las tres primeras van antes que el resto de la conciliación. Detalle en [Pantallas de la Mini App](#pantallas-de-la-mini-app-26-dic-2026). |
+| 26-dic | Pantallas nuevas | La Mini App cambia de diseño y se organiza alrededor del sueldo. Es la primera de cinco etapas; las tres primeras van antes que el resto de la conciliación. Detalle en [Pantallas de la Mini App](#pantallas-de-la-mini-app-26-dic-2026). |
 
 **Por qué cambió el nombre, y qué no cambió.** "Family" quedó de la primera
 etapa; hoy el usuario soy yo. Se renombró solo el repo de GitHub, que redirige
@@ -44,6 +44,32 @@ verificación por campo, la confirmación humana, el reporte de calidad, el
 presupuesto y la versión n8n. La taxonomía sigue teniendo a la familia,
 porque la atribución ("esto lo pagó la casa") también importa en las
 finanzas de una sola persona.
+
+### Versiones: hasta dónde llegó cada una (27-dic-2026)
+
+| Versión | Hasta dónde llegó | Su limitación |
+|---|---|---|
+| [1.0](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.0-bot-familiar) | El bot familiar: un gasto escrito como en un chat, verificado y confirmado. | Mis papás no usan Telegram y ya tenían su Excel. |
+| [1.1](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.1-mini-app) | La primera Mini App personal: bolsillos, "¿puedo?" y un formulario. | Un gasto mal anotado no se corregía desde la app, y no se sabía cuánto fallaba el LLM. |
+| [1.2](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.2-conciliacion) | El LLM medido contra 104 mensajes, alertas, editar y borrar, ingresos extra y la base de la conciliación (CSV y el PDF de Pichincha). | Sabe cuánto queda del presupuesto, pero no cuándo cobro ni cuánto debo en la tarjeta: no responde si me alcanza hasta el próximo sueldo. La conciliación solo se usa por comandos. |
+| 2.0 | Las pantallas nuevas, organizadas alrededor del sueldo. | Las reglas y los datos son los de la 1.2: el sueldo sigue en `.env` y la tarjeta todavía no está. |
+
+**El alcance de la 2.** Que la app responda una pregunta: después de pagar la
+tarjeta, ¿me alcanza hasta el próximo sueldo? Para eso faltan anotar un gasto con
+tus palabras dentro de la app, el sueldo y la tarjeta en la app, y leer el estado de
+cuenta de la tarjeta. El orden está en el [roadmap](../ROADMAP.md#mini-app-por-etapas).
+
+**El alcance de la 3: fuera de Telegram.** Una web para el celular, antes que una
+app de iOS. La real la abre solo su dueño, y cualquiera puede probar una demo con
+datos inventados. Abrirla a otras personas con sus propios datos queda fuera: cambia
+el inicio de sesión, la seguridad y la parte legal. Hoy la identidad la da Telegram y
+el servidor es una Mac, así que la web pide un inicio de sesión propio y otro
+hosting.
+
+**Una posibilidad, sin decidir: un chat sobre tu dinero.** Preguntar "¿en qué se me
+fue más este mes?" y recibir la respuesta con números que calcula el código. No se
+construye mientras siga la regla de no hacer agentes en este repo, y no daría
+consejos de inversión.
 
 ## Cómo se decide si un gasto es confiable
 

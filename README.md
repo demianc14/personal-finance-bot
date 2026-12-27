@@ -64,6 +64,10 @@ Hoy es mi herramienta personal, y por eso el repo dejó de llamarse
 `family-expense-bot` (el comando conserva ese nombre). La historia completa está en
 [Cómo cambió el proyecto](docs/decisiones.md#cómo-cambió-el-proyecto).
 
+La [`v1.2`](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.2-conciliacion) sabe cuánto queda del presupuesto, pero no si alcanza
+hasta el próximo sueldo después de pagar la tarjeta. A eso apunta la versión 2, que
+empieza con las pantallas nuevas. → [versiones, límites y alcance](docs/decisiones.md#versiones-hasta-dónde-llegó-cada-una-27-dic-2026)
+
 **Docs:** [Decisiones y limitaciones](docs/decisiones.md) ·
 [Presupuesto y "¿puedo?"](docs/presupuesto.md) · [Calidad](docs/calidad.md) ·
 [Evaluación](docs/evaluacion.md) · [Mini App](docs/mini-app.md) · [Versión n8n](n8n/README.md)

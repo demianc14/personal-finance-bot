@@ -172,6 +172,12 @@ tarjeta, captura y estado de cuenta en la app.
 - **Una rama y una PR por etapa**, y cada una sirve sola.
 - **La etapa 4 (captura) no empieza sin el OK de Demian:** manda a Gemini datos
   reales de una tarjeta.
+- **Gemini también dentro de la app** (27-dic), para anotar con tus palabras: extrae,
+  el código verifica y se confirma igual que siempre.
+- **Más adelante, web para el celular, antes que iOS** (27-dic): la real solo para
+  Demian y una demo pública con datos inventados. Sin otros usuarios con sus datos.
+- **Un chat sobre su dinero es solo una posibilidad** (27-dic). No se construye sin
+  una decisión nueva de Demian: la regla de no hacer agentes aquí sigue vigente.
 
 ## Decisión de rumbo (resuelta 2026-11-10)
 
