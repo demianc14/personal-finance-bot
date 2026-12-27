@@ -31,6 +31,8 @@ class EstadoBolsillo(BaseModel):
     asignado: Decimal
     gastado: Decimal
     cantidad: int
+    por_categoria: tuple[tuple[str, Decimal], ...] = ()
+    """(categoría, gastado), de mayor a menor y, si empatan, por nombre."""
 
     @property
     def disponible(self) -> Decimal:
@@ -113,10 +115,13 @@ def resumen_presupuesto(
     suyos = [g for g in gastos if g.atribuido_a == persona and desde <= g.fecha <= hasta]
 
     gastado: dict[str | None, list[Decimal]] = {}
+    categorias: dict[str | None, dict[str, Decimal]] = {}
     categorias_sueltas: list[str] = []
     for gasto in suyos:
         bolsillo = taxonomia.bolsillo_de(gasto.categoria, gasto.texto_original)
         gastado.setdefault(bolsillo, []).append(gasto.monto)
+        sumas = categorias.setdefault(bolsillo, {})
+        sumas[gasto.categoria] = sumas.get(gasto.categoria, Decimal(0)) + gasto.monto
         if bolsillo is None and gasto.categoria not in categorias_sueltas:
             categorias_sueltas.append(gasto.categoria)
 
@@ -130,6 +135,9 @@ def resumen_presupuesto(
             asignado=asignado,
             gastado=sum(gastado.get(b.nombre, []), Decimal(0)),
             cantidad=len(gastado.get(b.nombre, [])),
+            por_categoria=tuple(
+                sorted(categorias.get(b.nombre, {}).items(), key=lambda c: (-c[1], c[0]))
+            ),
         )
         for b, asignado in zip(taxonomia.bolsillos, asignados, strict=True)
     )

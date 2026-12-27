@@ -1,0 +1,476 @@
+/* Colores y letra de la Mini App. Solo tema claro. */
+
+/* Licencia: gabarito-OFL.md, en esta carpeta. */
+@font-face {
+  font-family: "Gabarito";
+  src: url("/static/gabarito.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  --fondo: #fbe6ec;
+  --fuerte: #f4bfcf;
+  /* Como texto, solo sobre blanco. */
+  --boton: #c4436b;
+  --sobre-boton: #ffffff;
+  --texto: #2b2331;
+  /* Nunca sobre --fuerte. */
+  --secundario: #5f5567;
+  --bloque: #ffffff;
+
+  --letra: "Gabarito", system-ui, sans-serif;
+
+  /* La franja del borde de abajo del iPhone: la dice el navegador o el SDK de Telegram. */
+  --borde: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  /* La altura la dice el SDK de Telegram; sin él, la de la ventana. */
+  height: var(--tg-viewport-stable-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 400 16px/1.4 var(--letra);
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+small { display: block; }
+
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible { outline: 3px solid var(--texto); outline-offset: -4px; }
+.principal:focus-visible { outline-color: var(--sobre-boton); }
+h1:focus { outline: none; }
+
+.icono {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#fuera { margin: auto; padding: 20px; max-width: 32ch; text-align: center; font-weight: 600; }
+
+/* --- Pantalla y menú --- */
+
+#pantalla {
+  --ancho: min(100vw, 480px);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+/* Sin menú, los botones de abajo quedan por encima de la franja. Con menú, la deja él. */
+#pantalla:has(+ #menu[hidden]) { scroll-padding-bottom: var(--borde); }
+#pantalla:has(+ #menu[hidden])::after { content: ""; flex: none; height: var(--borde); }
+.vista {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--fondo);
+}
+
+#menu {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  padding: 8px max(6px, calc(50vw - 240px)) calc(12px + var(--borde));
+  background: var(--bloque);
+}
+#menu button {
+  min-height: 50px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  color: var(--secundario);
+  font-size: 12px;
+  font-weight: 500;
+}
+#menu [aria-current] { color: var(--boton); font-weight: 700; }
+#menu [data-ir="anotar"] {
+  justify-self: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--boton);
+  color: var(--sobre-boton);
+}
+#menu [data-ir="anotar"]:focus-visible { outline-color: var(--sobre-boton); }
+
+/* --- Piezas --- */
+
+/* `--largo` son sus letras: un monto largo se achica en vez de salirse. */
+.numero {
+  display: block;
+  font-size: min(var(--alto), calc(var(--cabe) / (var(--largo) * .56)));
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -.04em;
+}
+
+.bloque {
+  flex: 1 0 auto;
+  margin: 0 16px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--bloque);
+  display: flex;
+  flex-direction: column;
+}
+.vacio { justify-content: center; gap: 18px; padding: 24px 18px; text-align: center; }
+.vacio p { font-size: 18px; font-weight: 600; text-wrap: balance; }
+
+.principal, .segundo {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.principal { background: var(--boton); color: var(--sobre-boton); }
+.principal:disabled, .segundo:disabled, .principal[aria-busy] { opacity: .45; cursor: default; }
+.segundo { margin-top: 8px; background: var(--bloque); }
+.volver {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--bloque);
+  font-weight: 600;
+}
+
+.barra {
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, var(--fuerte) var(--lleno), var(--fondo) var(--lleno));
+}
+
+.teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 12px 0; }
+.teclado button {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--bloque);
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.espera { justify-content: center; gap: 18px; padding: 24px 20px; text-align: center; }
+.espera h1 { font-size: 21px; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+/* Con una respuesta rápida no alcanza a verse "Cargando…". */
+.espera p { font-weight: 600; animation: aparecer .2s .25s backwards; }
+@keyframes aparecer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .espera p { animation: none; } }
+
+/* --- Mi sueldo --- */
+
+.cabeza { padding: 16px 20px; }
+.cabeza p { margin-top: 2px; font-weight: 600; }
+.saludo { font-size: 18px; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
+.total { --alto: 62px; --cabe: calc(var(--ancho) - 40px); margin-top: 2px; }
+
+.vista > .bloque:last-child { margin-bottom: 14px; }
+
+.fila {
+  flex: 1 0 0px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 14px 18px;
+  text-align: left;
+  border-bottom: 2px solid var(--fondo);
+}
+.nombre { min-width: 0; font-size: 21px; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
+.fila small {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--secundario);
+}
+.fila .alerta { color: var(--boton); font-weight: 600; }
+.fila b { --alto: 30px; --cabe: 150px; letter-spacing: -.03em; text-align: right; }
+.suelta { flex-grow: 0; }
+
+.meta {
+  flex: none;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  background: var(--fuerte);
+  font-size: 17px;
+  font-weight: 600;
+}
+.meta b { font-size: 22px; font-weight: 700; }
+
+/* --- Un bolsillo --- */
+
+.dentro { display: flex; flex-direction: column; padding: 14px 18px; }
+.dentro h1 {
+  margin-top: 12px;
+  font-size: 31px;
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.dentro p { font-size: 18px; }
+.grande { --alto: 84px; --cabe: calc(var(--ancho) - 36px); margin-top: 4px; }
+
+.partes { gap: 2px; background: var(--fondo); }
+/* Sin alto mínimo fijo: el del texto ya da 48 px, y crece si el nombre baja de línea. */
+.partes li {
+  flex: 1 0 0px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  background: var(--bloque);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.partes span { min-width: 0; overflow-wrap: anywhere; }
+.partes b { font-size: 22px; line-height: 1; font-weight: 700; }
+
+.pie { padding: 28px 18px 16px; }
+
+/* --- ¿Puedo? y anotar --- */
+
+.pie.corto { padding-top: 8px; }
+
+/* Cuadros de los bolsillos y casillas de categorías. */
+.cuadros, .casillas {
+  display: grid;
+  grid-auto-rows: minmax(var(--minimo), 1fr);
+  gap: 2px;
+  background: var(--fondo);
+}
+.cuadros { --minimo: 124px; grid-template-columns: 1fr 1fr; }
+.casillas { --minimo: 64px; }
+.en-dos { grid-template-columns: 1fr 1fr; }
+.cuadros button, .casillas button {
+  min-width: 0;
+  background: var(--bloque);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cuadros button {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+}
+.cuadros strong { font-size: 22px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; }
+.cuadros span { font-weight: 500; line-height: 1.2; }
+.cuadros b { --alto: 31px; --cabe: calc(var(--ancho) / 2 - 50px); line-height: 1.05; letter-spacing: -.03em; }
+.casillas button {
+  display: flex;
+  align-items: flex-end;
+  padding: 16px 12px;
+  font-size: 17px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+.cuadros button:active, .casillas button:active { background: var(--fuerte); }
+.titulo { margin: 16px 34px 8px; font-size: 16px; font-weight: 700; }
+.titulo + .casillas { flex: none; }
+
+/* Un paso: título, lo suyo y el botón abajo. */
+.paso { padding-bottom: 16px; }
+.paso > p, .centro p { font-weight: 600; overflow-wrap: anywhere; }
+.paso > .grande { margin: auto 0 0; padding-top: 12px; }
+.paso > .grande + .efecto { margin: 2px 0 auto; }
+.paso > .volver + h1 { overflow-wrap: anywhere; }
+.fin { margin-top: auto; padding-top: 16px; }
+.fin > p:not(.aviso) { margin-bottom: 12px; font-size: 16px; }
+.aviso { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.aviso:not(:empty) { margin: 12px 0; }
+
+/* La respuesta. El ancho de cada parte es dinero, con un mínimo para leerse. */
+.dentro .palabra {
+  --alto: 104px;
+  --cabe: calc(var(--ancho) - 36px);
+  margin-top: 4px;
+  font-size: min(var(--alto), calc(var(--cabe) / (var(--largo) * .56)));
+  line-height: .95;
+  letter-spacing: -.04em;
+}
+.paso .explica { margin-top: 12px; }
+.comparar + .explica { margin-top: 18px; }
+.comparar {
+  flex: none;
+  min-height: 96px;
+  display: flex;
+  margin-top: 20px;
+  border-radius: 22px;
+  overflow: hidden;
+  line-height: 1.15;
+  font-weight: 700;
+}
+.comparar div { flex: 0 0 0px; min-width: max-content; padding: 14px 16px; }
+/* Dos montos largos caben lado a lado. */
+.comparar b { --alto: 22px; --cabe: calc(var(--ancho) / 2 - 52px); line-height: 1.15; letter-spacing: -.02em; }
+.comparar span { display: block; min-width: 98px; }
+.queda { background: var(--bloque); }
+.compra { background: var(--fuerte); }
+.falta { background: var(--boton); color: var(--sobre-boton); }
+
+/* El detalle. */
+/* Con un monto muy largo, el monto baja de línea en vez de partir la categoría. */
+.resumen { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 8px; }
+.resumen h1 { max-width: 100%; margin: 0; overflow-wrap: anywhere; }
+.resumen > .cambiar { margin-left: auto; font-size: 40px; line-height: 1; letter-spacing: -.04em; }
+/* Se tocan para cambiarlos: el subrayado lo dice. */
+.cambiar {
+  min-height: 44px;
+  text-align: left;
+  font-weight: 700;
+  text-decoration: underline 3px var(--fuerte);
+  text-underline-offset: 5px;
+}
+.campo { display: block; margin-top: 14px; }
+.campo > span { display: block; margin-bottom: 6px; font-weight: 700; }
+.campo .campo { margin-top: 10px; }
+.entrada {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 14px;
+  background: var(--bloque);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.entrada::placeholder { color: var(--secundario); opacity: 1; font-weight: 500; }
+.entrada:focus-visible { outline: 3px solid var(--texto); outline-offset: -3px; }
+.fichas { display: flex; flex-wrap: wrap; gap: 6px; }
+.ficha {
+  max-width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 13px;
+  border-radius: 14px;
+  background: var(--bloque);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.segmentos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--bloque);
+}
+.segmentos button { min-height: 44px; border-radius: 12px; font-weight: 600; }
+.ficha[aria-pressed="true"], .segmentos [aria-pressed="true"] { background: var(--fuerte); font-weight: 700; }
+.interruptor {
+  min-height: 48px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--bloque);
+  font-weight: 600;
+}
+.interruptor input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--boton); }
+.interruptor:has(:focus-visible) { outline: 3px solid var(--texto); outline-offset: -3px; }
+.fin > .principal { margin-top: 10px; }
+
+/* Confirmar y guardado. */
+.confirma > .grande { margin: 20px 0 0; padding: 0; }
+.confirma > .grande + .efecto { margin: 4px 0 0; }
+.filas { margin: 14px 0 0; }
+.filas div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--fuerte);
+}
+.filas dt { flex: none; }
+.filas dd { min-width: 0; margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+.guardado h1 { font-size: 54px; letter-spacing: -.04em; }
+.centro { margin: auto 0; padding: 16px 0; }
+.centro .grande { --alto: 104px; }
+
+/* --- Historial --- */
+
+.historial { padding: 24px 20px 18px; }
+.historial > h1, .suelto > h1 { margin-top: 0; }
+.historial h2 { margin: 16px 0 2px; font-size: 16px; line-height: 1.4; font-weight: 700; color: var(--secundario); }
+.movimiento {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--fuerte);
+}
+/* Su texto llega al borde: el foco va por fuera. */
+.movimiento:focus-visible { outline-offset: 3px; }
+.movimiento:active { background: var(--fuerte); }
+.movimiento span { overflow-wrap: anywhere; }
+.movimiento strong { display: block; line-height: 1.2; }
+.movimiento small { font-size: 15px; color: var(--secundario); }
+.movimiento:active small { color: inherit; }
+.movimiento b { font-size: 20px; font-weight: 700; }
+.historial .bloque { margin: 16px 0 0; }
+.historial .corte { margin-top: 16px; font-size: 15px; font-weight: 600; }
+
+/* Un movimiento: su monto en un bloque del tono fuerte. */
+.tarjeta { margin-top: 12px; padding: 20px 18px; border-radius: 22px; background: var(--fuerte); }
+.tarjeta .grande { --alto: 66px; --cabe: calc(var(--ancho) - 72px); margin: 0; line-height: .95; }
+.tarjeta p { margin-top: 8px; font-size: 17px; font-weight: 600; }
+.tarjeta p:empty { display: none; }
+.suelto > h1 { padding-top: 24px; overflow-wrap: anywhere; }
+.suelto dt { color: var(--secundario); }
+.borrar { color: var(--boton); }

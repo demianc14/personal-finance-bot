@@ -20,9 +20,12 @@ El repo cuenta una sola historia de producto: **captura verificada → conciliac
 - **Carreras y huecos de la auditoría (rama `fix-carreras-auditoria`, 15-nov):** las escrituras que leen antes de escribir (`--conciliar`, anular, editar, anular estado, reparar) abren con `BEGIN IMMEDIATE`; la auditoría usa LEFT JOIN y revisa monto, débito y ventana de fecha; editar un gasto sin tocar monto ni fecha hereda el par; `RepositorioConciliaciones.anular` y `--anular-par`. Detalle en `docs/conciliacion.md` y `docs/decisiones.md`.
 - **Ingesta endurecida (rama `fix-ingesta-endurecida`, 22-nov):** las cuentas salen de `cuentas` en `config/bancos.yaml` y una desconocida se rechaza; `guardar` vuelve a verificar con `BEGIN IMMEDIATE` (test de carrera); una tarjeta con más créditos que débitos se rechaza; la continuidad rota rechaza y un hueco avisa; `tope_filas` y `tope_monto` en el yaml; descripciones con caracteres de control se rechazan; el mensaje de encabezado no copia celdas; el bloque duplicado con 8.000 filas pasó de 16,8 s a menos de 1 s; `--importar-estado` muestra el resumen y solo guarda con `--confirmar`. El par que suma cero queda como límite. Detalle en `docs/conciliacion.md`. El titular de la cuenta va en otra PR.
 
+- **Mini App, etapa 1 (rama `mini-app-rosa`, 26-dic, sin mergear):** pantallas nuevas sobre las mismas reglas, sin cambios en la base. Detalle en `docs/mini-app.md` y `docs/decisiones.md`.
+
 ### Qué sigue
 
-- Tarea 4: conciliación de estados de cuenta (Fase G, fases 0 a 2). Las tareas 1 a 3 están cerradas, salvo los enlaces de fuera del repo (tarea 1).
+- Las etapas 1 a 3 de la Mini App, antes que el resto de la conciliación (decidido el 26-dic). Ver [Mini App por etapas](#mini-app-por-etapas).
+- Después, tarea 4: conciliación de estados de cuenta (Fase G, fases 0 a 2). Las tareas 1 a 3 están cerradas, salvo los enlaces de fuera del repo (tarea 1).
 - Dentro de la tarea 4, después de las reglas de cruce: las vistas SQL, la lista "Sin registrar" y `--exportar-bi` (G2). La entrada del banco real en `config/bancos.yaml` espera a G0.
 
 ### Qué decide Demian
@@ -39,6 +42,8 @@ El repo cuenta una sola historia de producto: **captura verificada → conciliac
 - **Cruce: `CLAUDE.md` todavía describe las tres reglas "en orden".** Es un principio no negociable y no se tocó: dice "monto exacto y misma fecha, monto exacto a ±3 días, y monto exacto con descripción parecida", y hoy las dos primeras se deciden juntas y la tercera está apagada.
 - **G0 (fuentes de la conciliación):** Pichincha exporta solo PDF con texto; Diners, PDF y quizás CSV (lo verifica Demian). Faltan desde qué mes hay estados, el porcentaje en efectivo y dónde corre Power BI.
 - **G1b (PDF de Pichincha):** parser hecho (rama `fase-g1b-parser-pdf`). El titular de la cuenta no se lee ni se guarda. Falta decidir cómo entra un estado con interés distinto de cero (hoy se rechaza).
+- **Mini App, etapa 4:** leer una captura con Gemini es mandarle datos reales de una tarjeta. Pide el OK explícito de Demian antes de empezar.
+- **Decisión de rumbo del 26-dic:** las etapas 1 a 3 de la Mini App van antes que el resto de la conciliación.
 - **Decisión de rumbo del 10-nov:** el repo se renombra, entra la conciliación de estados de cuenta (Fase G) y la Fase F sale de este repo.
 
 ### Operación
@@ -88,9 +93,32 @@ Una rama y una PR por tarea. Lo marcado **DECIDE DEMIAN** no se hace sin su resp
 - [x] Medir antes y después contra el banco de 84 casos: 24 → 25 de 26, 0 llamadas.
 - [x] Fila en la tabla "antes → después" de `docs/evaluacion.md`, con los falsos positivos medidos aparte.
 
+### Mini App por etapas
+
+Decidido el 26-dic: las etapas 1 a 3 van **antes que el resto de la tarea 4**. Una rama y una PR por etapa, y cada una sirve sola.
+
+Orden y versiones (27-dic). Los números de etapa son nombres: el estado de cuenta (5) va antes que la captura (4).
+
+| Versión | Qué trae |
+|---|---|
+| 2.0 | Etapa 1: pantallas nuevas |
+| 2.1 | Anotar con tus palabras dentro de la app: Gemini extrae, el código verifica y se confirma igual que siempre (reutiliza `parser.py`) |
+| 2.2 | Etapas 2 y 3: tu sueldo y tu tarjeta |
+| 2.3 | Etapa 5: el estado de cuenta de la tarjeta |
+| Sin versión | Etapa 4: captura (**DECIDE DEMIAN**) |
+| 3.0 | Web para el celular, sin Telegram: la real solo para su dueño, y una demo pública con datos inventados |
+
+Cada una pasa por su propio diseño antes de construirse. Posibilidad para más adelante, sin decidir: un chat sobre tu dinero, con números calculados por el código. Detalle en [`docs/decisiones.md`](docs/decisiones.md#versiones-hasta-dónde-llegó-cada-una-27-dic-2026).
+
+1. [ ] **Pantallas nuevas con lo que ya existe** (rama `mini-app-rosa`): Mi sueldo, un bolsillo, ¿puedo?, anotar, historial, editar y borrar. Hechas y con tests; falta probarlas en un celular dentro de Telegram y mergear.
+2. [ ] **Tu sueldo:** primera vez, sueldo, día de pago y reparto propio, desde la app.
+3. [ ] **Tu tarjeta:** forma de pago de cada gasto, cuánto queda hasta el próximo sueldo después de pagarla y cuánto se puede ahorrar. Los números se escriben a mano.
+4. [ ] **Captura:** leer esos números de una imagen, siempre con confirmación. **DECIDE DEMIAN** (ver arriba).
+5. [ ] **Estado de cuenta en la app.** El lector de PDF de `main` (PR #35) cubre la cuenta de ahorros de Pichincha; falta uno para el estado de una tarjeta.
+
 ### 4. Conciliación de estados de cuenta (Fase G, fases 0 a 2)
 
-Es la **prioridad del repo** después de las tareas 1 a 3. Ver [Fase G](#fase-g-conciliación-de-estados-de-cuenta).
+Es lo que sigue después de las etapas 1 a 3 de la [Mini App](#mini-app-por-etapas). Ver [Fase G](#fase-g-conciliación-de-estados-de-cuenta).
 
 ### 5. Después de la conciliación (si hay tiempo, en este orden)
 
@@ -182,16 +210,16 @@ Regla: cada mejora es una PR chica; si el número empeora, se descarta y se docu
 
 ## Fase F. Consultas con herramientas: fuera de este repo
 
-Decidido el 10-nov: tool use, RAG y agentes van al proyecto del asistente académico, para que cada repo muestre algo distinto. Aquí no se hace.
+Decidido el 10-nov: tool use, RAG y agentes van al proyecto del asistente académico, para que cada repo muestre algo distinto. Aquí no se hace. El chat sobre tu dinero (27-dic) queda como posibilidad; hacerlo aquí pediría cambiar esta decisión.
 
 ## Fuera de alcance
 
 - Fase F (ver arriba).
 - Conexión directa con el banco (APIs, open banking) y scraping de la banca web.
 - Categorización de movimientos con LLM: primero reglas; el LLM solo si la medición muestra que hace falta y con OK de Demian.
-- OCR de fotos, fine-tuning, importar Excel de gastos, multi-moneda, multiusuario, WhatsApp.
+- OCR de fotos de recibos, fine-tuning, importar Excel de gastos, multi-moneda, multiusuario, WhatsApp.
 - Más trabajo en la versión n8n (queda congelada como segunda implementación).
-- Hosting en la nube: Funnel basta para una persona.
+- Hosting en la nube, hasta la versión 3.0: mientras se abra desde Telegram, Funnel basta para una persona.
 
 ## Criterio de "terminado"
 

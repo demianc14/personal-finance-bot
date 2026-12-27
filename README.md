@@ -7,7 +7,7 @@ gratuito extrae el gasto, el código lo verifica campo por campo y **nada se
 guarda hasta que una persona lo confirma**. Encima hay un presupuesto 30/30/20/20
 y una Mini App para verlo en el celular.
 
-![Mini App: bolsillos del mes, "¿puedo gastar esto?", formulario y confirmación (datos sintéticos)](docs/img/mini-app.gif)
+![Mini App: lo que queda del sueldo, un bolsillo por dentro, "¿puedo comprar esto?", anotar un gasto, la confirmación y el historial (datos inventados)](docs/img/mini-app.gif)
 
 ## Qué tiene de interesante
 
@@ -63,6 +63,10 @@ siguieron con sus plantillas de Excel, así que esa etapa quedó cerrada en
 Hoy es mi herramienta personal, y por eso el repo dejó de llamarse
 `family-expense-bot` (el comando conserva ese nombre). La historia completa está en
 [Cómo cambió el proyecto](docs/decisiones.md#cómo-cambió-el-proyecto).
+
+La [`v1.2`](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.2-conciliacion) sabe cuánto queda del presupuesto, pero no si alcanza
+hasta el próximo sueldo después de pagar la tarjeta. A eso apunta la versión 2, que
+empieza con las pantallas nuevas. → [versiones, límites y alcance](docs/decisiones.md#versiones-hasta-dónde-llegó-cada-una-27-dic-2026)
 
 **Docs:** [Decisiones y limitaciones](docs/decisiones.md) ·
 [Presupuesto y "¿puedo?"](docs/presupuesto.md) · [Calidad](docs/calidad.md) ·

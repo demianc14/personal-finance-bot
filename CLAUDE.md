@@ -133,7 +133,8 @@ capa de I/O, sin lógica de negocio nueva en las rutas. Lo que no cambia:
 Pedidas por Demian; detalle en docs/mini-app.md y docs/decisiones.md:
 
 - **Montos con coma o punto** para los centavos; sin separador de miles ("1,200"
-  se rechaza, no se adivina).
+  se rechaza, no se adivina). Es la regla del servidor; el teclado de la app
+  solo escribe punto.
 - **Subcategoría = etiqueta libre** en `gastos.subcategoria`, fuera de
   `GastoExtraido`. No decide el bolsillo; las categorías siguen siendo del yaml.
 - **`otros` pide bolsillo en la app** y se guarda como marcador en el texto
@@ -145,6 +146,38 @@ Pedidas por Demian; detalle en docs/mini-app.md y docs/decisiones.md:
   **suman** al fijo de `.env` en su mes y se reparten 30/30/20/20. Sin categoría
   "sueldo" (duplicaría el fijo). Mismo flujo que los gastos: revisar, sí, editar,
   borrar. `resumen_presupuesto(..., extra=0)` da lo de siempre: n8n no los ve.
+
+Desde las pantallas nuevas (2026-12-26):
+
+- **Solo tema claro**, en rosa. La letra (Gabarito) la sirve la propia app.
+- **La lógica va en módulos sin pantalla** (`logica`, `flujo`, `red`), con pruebas
+  de node. Las vistas solo dibujan, y todo texto entra con `textContent`.
+- **El número grande de Mi sueldo** suma lo que queda en los bolsillos que se
+  gastan y **resta los gastos sin bolsillo**: esa plata ya salió.
+- **El fondo va después de los demás bolsillos solo al mostrar.** No reordenar el
+  yaml: su orden reparte los centavos que sobran, y lo comparte n8n. "Deudas y
+  cuotas" también es solo cómo se lee.
+- **Ahorro dice "Meta de ahorro"**, nunca que ya se apartó.
+- **Sin respuesta al guardar o borrar, no se ofrece repetir:** se dice que no se
+  sabe y se manda al historial.
+
+## Decisión de rumbo (resuelta 2026-12-26)
+
+La Mini App crece en cinco etapas (`ROADMAP.md`): pantallas nuevas, tu sueldo, tu
+tarjeta, captura y estado de cuenta en la app.
+
+- **Las etapas 1 a 3 van antes que el resto de la conciliación.** Cambia el orden
+  que fijó la decisión del 2026-11-10; los principios de la conciliación siguen
+  iguales.
+- **Una rama y una PR por etapa**, y cada una sirve sola.
+- **La etapa 4 (captura) no empieza sin el OK de Demian:** manda a Gemini datos
+  reales de una tarjeta.
+- **Gemini también dentro de la app** (27-dic), para anotar con tus palabras: extrae,
+  el código verifica y se confirma igual que siempre.
+- **Más adelante, web para el celular, antes que iOS** (27-dic): la real solo para
+  Demian y una demo pública con datos inventados. Sin otros usuarios con sus datos.
+- **Un chat sobre su dinero es solo una posibilidad** (27-dic). No se construye sin
+  una decisión nueva de Demian: la regla de no hacer agentes aquí sigue vigente.
 
 ## Decisión de rumbo (resuelta 2026-11-10)
 
@@ -158,7 +191,7 @@ deshacer:
   renombran: ver `docs/decisiones.md`.
 - **Entra la conciliación de estados de cuenta** (Fase G de `ROADMAP.md`), con
   SQL y un dashboard de Power BI. Es la prioridad del repo después de las
-  tareas 1 a 3 del roadmap.
+  tareas 1 a 3 del roadmap (cambiado el 26-dic: ver arriba).
 - **La Fase F (tool use, consultas con LLM) sale de este repo.** RAG y agentes
   van al proyecto del asistente académico, para que cada repo muestre algo
   distinto.
@@ -218,7 +251,19 @@ src/family_expense_bot/
   app/
     api.py               # Mini App (FastAPI): otra capa de I/O sobre el mismo núcleo
     auth.py              # valida el initData firmado de Telegram + allowlist
-    static/index.html    # la Mini App
+    static/              # la Mini App: JavaScript sin framework ni compilación
+      index.html         # esqueleto: contenedor y menú
+      estilos.css        # colores, letra y piezas visuales
+      logica.mjs         # montos, ritmo, nombres y fechas. Sin pantalla
+      flujo.mjs          # pasos de ¿puedo?, gasto e ingreso. Sin pantalla
+      red.mjs            # llamadas al servidor y sus errores. Sin pantalla
+      piezas.mjs         # botones, iconos, teclado, espera y animación
+      sueldo.mjs         # Mi sueldo y un bolsillo
+      camino.mjs         # ¿puedo? y anotar, hasta el monto
+      detalle.mjs        # detalle, confirmación y lo guardado
+      historial.mjs      # lista, un movimiento y borrarlo
+      app.mjs            # arranque, menú y botón Atrás de Telegram
+      gabarito.woff2     # la letra; su licencia, en gabarito-OFL.md
   extraction/
     schema.py            # contrato Pydantic: GastoExtraido, confianza por campo
     parser.py            # LLM → GastoExtraido; el código verifica y degrada confianza
@@ -258,6 +303,7 @@ scripts/estado_sintetico.py  # estados de cuenta sintéticos que cuadran, y que 
 scripts/medir_cruce.py       # mide las reglas de cruce sobre la base sintética
 data/processed/          # NUNCA se sube al repo — solo local, .gitignore
 tests/                   # fixtures de mensajes; el LLM siempre mockeado
+tests/js/                # lógica de la Mini App, con node; la corre pytest
 ```
 
 ## Estado

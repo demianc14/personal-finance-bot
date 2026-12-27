@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.pool import StaticPool
 
+from family_expense_bot.app import api
 from family_expense_bot.app.api import ServiciosApp, crear_app
 from family_expense_bot.bot import envio
 from family_expense_bot.dashboard.presupuesto import evaluar_gasto, resumen_presupuesto
@@ -141,6 +143,9 @@ def test_la_pagina_se_sirve_sin_identidad(cliente: TestClient) -> None:
     r = cliente.get("/")
     assert r.status_code == 200
     assert "telegram-web-app.js" in r.text
+    assert "/static/app.mjs" in r.text
+    assert "/static/estilos.css" in r.text
+    assert "fonts.googleapis.com" not in r.text
 
 
 # --- opciones y presupuesto --------------------------------------------------------
@@ -180,6 +185,7 @@ def test_presupuesto_coincide_con_resumen_presupuesto(
         "disponible": "200.00",
         "excedido": False,
         "cantidad": 1,
+        "categorias": [{"nombre": "comida_fuera", "gastado": "40.00"}],
     }
     assert datos["dias_restantes"] == 11
 
@@ -628,7 +634,7 @@ def test_sin_cruzar_no_avisa(cliente: TestClient, avisos: list[tuple[int, str]])
 def test_la_alerta_usa_el_presupuesto_con_ingresos_extra(
     cliente: TestClient, repo: RepositorioGastos, avisos: list[tuple[int, str]]
 ) -> None:
-    """Con 150 extra, Lujos pasa de 240 a 270 y el 80% de 192 a 216: igual que en Bolsillos."""
+    """Con 150 extra, Lujos pasa de 240 a 270 y el 80% de 192 a 216: igual que en Mi sueldo."""
     _ya_guardado(repo, "180", "comida_fuera")
     r = cliente.post("/api/ingresos", json=_ingreso(confirmado=True), headers=_como(DEMIAN))
     assert r.status_code == 201
@@ -724,3 +730,67 @@ def test_enviar_no_explota_si_telegram_falla(
     monkeypatch.setattr(envio, "Bot", BotCaido)
     envio.enviar(TOKEN, DEMIAN, "hola")
     assert "No se pudo mandar la alerta al chat" in caplog.text
+
+
+# --- archivos estáticos ----------------------------------------------------------
+
+
+@pytest.fixture
+def carpeta_estatica(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Una carpeta de mentira, con un archivo servible justo afuera de ella."""
+    carpeta = tmp_path / "static"
+    carpeta.mkdir()
+    for nombre in ("index.html", "licencia.txt", "logica.mjs", "letra.woff2"):
+        (carpeta / nombre).write_bytes(b"x")
+    (carpeta / "carpeta.css").mkdir()
+    (tmp_path / "secreto.css").write_bytes(b"secreto")
+    monkeypatch.setattr(api, "CARPETA_ESTATICA", carpeta)
+    return carpeta
+
+
+def test_los_estilos_se_sirven_sin_identidad(cliente: TestClient) -> None:
+    r = cliente.get("/static/estilos.css")
+    assert r.status_code == 200
+    assert r.headers["content-type"].split(";")[0] == "text/css"
+    assert r.headers["cache-control"] == "no-cache"
+    assert "--fondo: #fbe6ec" in r.text
+
+
+def test_la_letra_se_sirve_y_su_licencia_no(cliente: TestClient) -> None:
+    r = cliente.get("/static/gabarito.woff2")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "font/woff2"
+    assert r.headers["cache-control"] == "no-cache"
+    assert r.content.startswith(b"wOF2")
+    assert cliente.get("/static/gabarito-OFL.md").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("nombre", "tipo"), [("logica.mjs", "text/javascript"), ("letra.woff2", "font/woff2")]
+)
+def test_static_dice_el_tipo_de_cada_archivo(
+    cliente: TestClient, carpeta_estatica: Path, nombre: str, tipo: str
+) -> None:
+    r = cliente.get(f"/static/{nombre}")
+    assert r.status_code == 200
+    assert r.headers["content-type"].split(";")[0] == tipo
+    assert r.headers["cache-control"] == "no-cache"
+    assert r.content == b"x"
+
+
+@pytest.mark.parametrize(
+    "ruta",
+    [
+        "index.html",
+        "no-existe.css",
+        "licencia.txt",
+        "carpeta.css",
+        "LOGICA.mjs",
+        "..%2Fsecreto.css",
+        "%2e%2e%2fsecreto.css",
+        "..%2Fapi.py",
+        "%2e%2e%2fauth.py",
+    ],
+)
+def test_static_no_sirve_nada_mas(cliente: TestClient, carpeta_estatica: Path, ruta: str) -> None:
+    assert cliente.get(f"/static/{ruta}").status_code == 404
