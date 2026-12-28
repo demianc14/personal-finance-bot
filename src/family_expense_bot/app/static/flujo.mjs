@@ -17,6 +17,10 @@ const INICIAL = {
   delFondo: false,
   prueba: "", // En ¿puedo?, el otro bolsillo contra el que se prueba. Dura hasta volver atrás.
   reemplaza: null,
+  texto: "", // Lo que se escribió con palabras. Se queda en el campo aunque falle la lectura.
+  leido: false, // Los campos salieron de ese texto.
+  lectura: null, // La clave con la que el servidor mide esa lectura.
+  dudas: [], // Lo que conviene revisar: [{ campo, motivo }]. Se quitan al cambiar ese campo.
   antes: null, // El detalle desde el que se fue a cambiar la categoría o el monto: atrás lo devuelve.
 };
 
@@ -59,6 +63,46 @@ export function editar(tipo, movimiento, opciones) {
   };
 }
 
+/**
+ * Un gasto leído de un texto: va directo a confirmar, o al primer paso que falte.
+ * `leida` es la respuesta de /api/gastos/leer.
+ */
+export function deLectura({ lectura, gasto }, texto, opciones) {
+  const { categoria } = gasto;
+  const respaldo = categoria === opciones.fallback;
+  const propio = opciones.categorias.find((c) => c.nombre === categoria)?.bolsillo_nombre;
+  const estado = {
+    ...INICIAL,
+    tipo: "gasto",
+    texto,
+    leido: true,
+    lectura,
+    dudas: gasto.dudas,
+    bolsillo: (respaldo ? gasto.bolsillo : propio) || "",
+    categoria,
+    monto: gasto.monto ?? "",
+    descripcion: gasto.descripcion,
+    dia: "otro",
+    otra: gasto.fecha ?? "",
+    delFondo: !respaldo && Boolean(gasto.bolsillo),
+  };
+  let vista = "confirmar";
+  if (respaldo && !gasto.bolsillo) vista = "categorias";
+  else if (!gasto.monto) vista = "monto";
+  else if (!gasto.fecha) vista = "detalle";
+  return { ...estado, vista };
+}
+
+/** Lo leído era plata que entró: sigue como ingreso, con lo que ya se sabe. */
+export function comoIngreso({ monto, descripcion, dia, otra }) {
+  return { ...nuevo("ingreso"), monto, descripcion, dia, otra };
+}
+
+/** Por qué se duda de un campo, o "" si no hay duda. */
+export const motivoDe = ({ dudas }, campo) => dudas.find((d) => d.campo === campo)?.motivo ?? "";
+
+const sinDuda = (estado, campo) => ({ ...estado, dudas: estado.dudas.filter((d) => d.campo !== campo) });
+
 const alMonto = (estado) => ({ ...estado, vista: "monto", montoPrevio: estado.monto !== "" });
 
 function tocarTecla(estado, k) {
@@ -81,9 +125,10 @@ function elegirCategoria(estado, { v, bolsillo, grupo }) {
   // Lo que era de la categoría anterior no pasa a la nueva.
   const otra = estado.categoria !== "" && estado.categoria !== v;
   const alDetalle =
-    estado.tipo !== "puedo" && estado.monto !== "" && (estado.antes !== null || estado.reemplaza !== null);
+    estado.tipo !== "puedo" && estado.monto !== "" &&
+    (estado.antes !== null || estado.reemplaza !== null || estado.leido);
   const elegida = {
-    ...estado,
+    ...sinDuda(estado, "categoria"),
     categoria: v,
     grupo: grupo ?? estado.grupo,
     bolsillo: bolsillo ?? (otra ? "" : estado.bolsillo),
@@ -95,8 +140,13 @@ function elegirCategoria(estado, { v, bolsillo, grupo }) {
 
 function irA(estado, vista) {
   const cambia = vista === "categorias" || vista === "monto";
-  const desde = estado.vista === "detalle" ? estado : estado.antes;
-  return { ...(vista === "monto" ? alMonto(estado) : estado), vista, antes: cambia ? desde : null };
+  // Desde la confirmación de algo leído también se cambia: atrás deja en el detalle.
+  const enDetalle = estado.vista === "detalle" || estado.vista === "confirmar";
+  const desde = enDetalle ? { ...estado, vista: "detalle" } : estado.antes;
+  // Pasar por el paso de un campo y seguir es darlo por revisado.
+  const visto = { monto: "monto", detalle: "fecha" }[estado.vista];
+  const sigue = !cambia && visto ? sinDuda(estado, visto) : estado;
+  return { ...(vista === "monto" ? alMonto(sigue) : sigue), vista, antes: cambia ? desde : null };
 }
 
 export function avanzar(estado, accion) {
@@ -126,6 +176,10 @@ export function atras(estado) {
   const volver = (vista) => ({ ...estado, vista });
   const editando = estado.reemplaza !== null;
   if (estado.antes) return estado.antes;
+  // Lo leído no pasó por los cuadros: se vuelve al texto, para leerlo de nuevo o seguir a mano.
+  if (estado.leido && ["detalle", "monto", "categorias"].includes(estado.vista)) {
+    return { ...nuevo(estado.tipo), texto: estado.texto };
+  }
   switch (estado.vista) {
     case "confirmar":
       return volver("detalle");
@@ -248,7 +302,10 @@ export function cuerpo(estado, opciones) {
  */
 export const diceQue = ({ descripcion, reemplaza }) => reemplaza !== null || descripcion.trim() !== "";
 
-/** Lo que se revisó, con el "Sí, guardar" de la persona y, si es una edición, a cuál reemplaza. */
-export function paraGuardar(campos, { reemplaza }) {
-  return { ...campos, confirmado: true, reemplaza };
+/**
+ * Lo que se revisó, con el "Sí, guardar" de la persona. Si es una edición, a cuál
+ * reemplaza; si salió de un texto, la clave de esa lectura.
+ */
+export function paraGuardar(campos, { reemplaza, lectura }) {
+  return { ...campos, confirmado: true, reemplaza, ...(lectura ? { lectura } : {}) };
 }

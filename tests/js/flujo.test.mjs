@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  atras, avanzar, casillas, cuerpo, destino, diaMarcado, diceQue, editar, efectoDelMonto, grupos, nuevo,
-  paraGuardar, puedeSerDelFondo,
+  atras, avanzar, casillas, comoIngreso, cuerpo, deLectura, destino, diaMarcado, diceQue, editar,
+  efectoDelMonto, grupos, motivoDe, nuevo, paraGuardar, puedeSerDelFondo,
 } from "../../src/family_expense_bot/app/static/flujo.mjs";
 
 // Con la forma de /api/opciones; datos inventados.
@@ -439,4 +439,80 @@ test("al guardar va el sí de la persona y a cuál reemplaza", () => {
   const editado = pasos(editar("gasto", GASTO, OPC), ir("categorias"), cat("alimentacion", "necesarios"),
     ir("monto"), tec("8"), ir("detalle"), ir("confirmar"));
   assert.equal(paraGuardar(cuerpo(editado, OPC), editado).reemplaza, 7);
+});
+
+// --- con palabras ---
+
+const leida = (cambios = {}) => ({
+  lectura: "clave",
+  gasto: {
+    monto: "18.00", categoria: "comida_fuera", fecha: "2026-12-25", descripcion: "almuerzo",
+    bolsillo: null, dudas: [], ...cambios,
+  },
+});
+const leer = (cambios) => deLectura(leida(cambios), "18 del almuerzo ayer", OPC);
+const duda = (c) => ({ campo: c, motivo: `duda de ${c}` });
+
+test("un texto claro llega lleno a confirmar", () => {
+  const e = leer();
+  assert.equal(e.vista, "confirmar");
+  assert.equal(diaMarcado(e, OPC.hoy), "ayer");
+  assert.deepEqual(cuerpo(e, OPC), {
+    monto: "18.00", categoria: "comida_fuera", subcategoria: "", descripcion: "almuerzo",
+    fecha: "2026-12-25", bolsillo: null,
+  });
+  assert.equal(paraGuardar({}, e).lectura, "clave");
+  assert.ok(!("lectura" in paraGuardar({}, nuevo("gasto"))));
+});
+
+test("lo que falta se pide en su paso", () => {
+  assert.equal(leer({ monto: null }).vista, "monto");
+  assert.equal(leer({ fecha: null }).vista, "detalle");
+  assert.equal(cuerpo(leer({ fecha: null }), OPC).fecha, "");
+  const otros = leer({ categoria: "otros", dudas: [duda("categoria")] });
+  assert.equal(otros.vista, "categorias");
+  const elegido = avanzar(otros, cat("otros", "lujos"));
+  assert.deepEqual([elegido.vista, elegido.dudas], ["detalle", []]);
+  assert.equal(cuerpo(elegido, OPC).bolsillo, "lujos");
+  assert.equal(leer({ categoria: "otros", bolsillo: "lujos" }).vista, "confirmar");
+  assert.equal(avanzar(leer({ categoria: "otros", monto: null }), cat("otros", "lujos")).vista, "monto");
+});
+
+test("del fondo prende el interruptor, y se puede apagar", () => {
+  const e = leer({ bolsillo: "fondo" });
+  assert.equal(cuerpo(e, OPC).bolsillo, "fondo");
+  assert.equal(cuerpo(avanzar(e, campo("delFondo", false)), OPC).bolsillo, null);
+});
+
+test("cambiar un campo quita su duda y deja las demás", () => {
+  const e = leer({ dudas: [duda("monto"), duda("categoria"), duda("fecha"), duda("persona")] });
+  const campos = (estado) => estado.dudas.map((d) => d.campo);
+  const conMonto = pasos(e, ir("monto"), tec("9"), ir("detalle"));
+  assert.deepEqual([conMonto.monto, campos(conMonto)], ["9", ["categoria", "fecha", "persona"]]);
+  const conCategoria = pasos(conMonto, ir("categorias"), cat("alimentacion", "necesarios"));
+  assert.deepEqual([conCategoria.vista, campos(conCategoria)], ["detalle", ["fecha", "persona"]]);
+  assert.deepEqual(campos(avanzar(conCategoria, ir("confirmar"))), ["persona"]);
+  assert.equal(motivoDe(e, "fecha"), "duda de fecha");
+  assert.equal(motivoDe(nuevo("gasto"), "fecha"), "");
+});
+
+test("arrepentirse de un cambio devuelve la duda", () => {
+  const e = leer({ dudas: [duda("categoria")] });
+  const vuelta = atras(avanzar(e, ir("categorias")));
+  assert.deepEqual([vuelta.vista, vuelta.dudas.length], ["detalle", 1]);
+});
+
+test("atrás desde lo leído vuelve al texto, sin restos de la lectura", () => {
+  assert.deepEqual(recorrido(leer()), ["confirmar", "detalle", "mapa"]);
+  for (const cambios of [{ monto: null }, { fecha: null }, { categoria: "otros" }]) {
+    assert.deepEqual(atras(leer(cambios)), { ...nuevo("gasto"), texto: "18 del almuerzo ayer" });
+  }
+  const aMano = pasos(atras(atras(leer())), { t: "bolsillo", v: "lujos" }, cat("comida_fuera", "lujos"));
+  assert.deepEqual([aMano.vista, aMano.monto, aMano.lectura], ["monto", "", null]);
+});
+
+test("si era un ingreso, sigue como ingreso con lo leído", () => {
+  const e = avanzar(comoIngreso(leer()), cat("bono", ""));
+  assert.deepEqual([e.tipo, e.vista, e.monto, e.lectura], ["ingreso", "monto", "18.00", null]);
+  assert.equal(cuerpo(e, OPC).fecha, "2026-12-25");
 });

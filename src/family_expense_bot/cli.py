@@ -44,7 +44,7 @@ from family_expense_bot.evaluacion import (
     version_prompt,
 )
 from family_expense_bot.extraction.categorias import cargar_taxonomia
-from family_expense_bot.extraction.gemini import GeminiCliente
+from family_expense_bot.extraction.gemini import TIMEOUT_MS, GeminiCliente
 from family_expense_bot.extraction.parser import extraer
 from family_expense_bot.storage.repository import (
     EsquemaDesactualizado,
@@ -309,6 +309,12 @@ def _levantar_app(settings: Settings, token: str, host: str, puerto: int) -> Non
             usuarios=settings.usuarios,
             ingresos=settings.ingresos,
             notificar=functools.partial(enviar, token),
+            cliente=(
+                _cliente_gemini(settings, timeout_ms=TIMEOUT_LECTURA_APP_MS)
+                if settings.gemini_api_key
+                else None
+            ),
+            extracciones=RepositorioExtracciones(engine),
         )
     except (ValueError, EsquemaDesactualizado) as e:
         raise SystemExit(f"No arranco: {e}") from e
@@ -537,11 +543,20 @@ def _reparar_integridad(confirmar: bool, settings: Settings) -> None:
         print("  Para anularlos: family-expense-bot --reparar-integridad --confirmar")
 
 
-def _cliente_gemini(settings: Settings, modelo: str | None = None) -> GeminiCliente:
+TIMEOUT_LECTURA_APP_MS = 12_000
+"""Por intento. Con los dos que hace el cliente cabe en lo que espera la pantalla
+(`LIMITE_LECTURA` en `palabras.mjs`)."""
+
+
+def _cliente_gemini(
+    settings: Settings, modelo: str | None = None, timeout_ms: int = TIMEOUT_MS
+) -> GeminiCliente:
     if settings.gemini_api_key is None:
         raise SystemExit("Falta GEMINI_API_KEY en .env")
     return GeminiCliente(
-        settings.gemini_api_key.get_secret_value(), modelo=modelo or settings.gemini_modelo
+        settings.gemini_api_key.get_secret_value(),
+        modelo=modelo or settings.gemini_modelo,
+        timeout_ms=timeout_ms,
     )
 
 

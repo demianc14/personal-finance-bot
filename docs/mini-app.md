@@ -4,7 +4,7 @@
 
 ![La Mini App pantalla por pantalla, con datos inventados](img/mini-app.gif)
 
-![Mi sueldo, un bolsillo, ¿Puedo?, el monto de un gasto, la confirmación y el historial, lado a lado](img/mini-app.png)
+![Mi sueldo, un bolsillo, ¿Puedo?, escribirlo con palabras, el monto de un gasto, la confirmación y el historial, lado a lado](img/mini-app.png)
 
 Capturas generadas con `scripts/capturas.py`: la app real, sobre una base temporal con gastos inventados.
 
@@ -26,6 +26,7 @@ mismo bot. Abajo tiene un menú con cuatro botones:
 - **+ (Anotar):** un paso por pantalla: de dónde sale, la categoría, el monto y el
   detalle. Mientras se escribe el monto se ve cuánto quedaría en el bolsillo,
   salvo al editar o si la fecha es de otro mes: ahí no sería exacto.
+  También se puede **escribir con tus palabras** (ver abajo).
   Después vienen "Revisar" y "Sí, guardar". La **subcategoría** es opcional
   ("Tipti" dentro de Alimentación), y la app sugiere las que ya usaste en esa
   categoría. **Otros** pide de qué bolsillo sale. Si el gasto hace cruzar el
@@ -52,6 +53,23 @@ fuerte y un botón principal. La letra es Gabarito, y la sirve la propia app
 ([licencia](../src/family_expense_bot/app/static/gabarito-OFL.md)). Hay un solo
 tema, claro, aunque Telegram esté en oscuro. Está hecha desde 360 px de ancho, y
 sin animación si el celular pide reducir el movimiento.
+
+**Con tus palabras.** En **+** hay un campo para escribir "18 del almuerzo ayer".
+Es la única parte de la app que usa el LLM: `/api/gastos/leer` pasa el texto por
+el mismo `extraer` del chat, así que el código verifica igual (el monto tiene que
+estar escrito, la categoría tiene que existir). Lo leído llega lleno a la
+confirmación, con las dudas en un bloque que se toca para cambiarlas. **Nada se
+guarda sin "Sí, guardar".**
+
+- Si falta el monto, si la fecha no puede ser o si es "otros" sin bolsillo, va
+  directo a ese paso.
+- Si parece una devolución o un ingreso, avisa y ofrece "Anotar un ingreso" con el
+  monto ya puesto. Lee solo gastos, uno por vez.
+- Si el texto dice que pagó otra persona, avisa: en la app todo queda a nombre de
+  quien la abre.
+- Cada "Leer" es una llamada a Gemini y el texto va a Google, igual que en el
+  chat. Si falla, demora o se acaba la cuota, lo escrito se queda en el campo y
+  los cuadros siguen funcionando. Sin `GEMINI_API_KEY`, el campo no aparece.
 
 **Ingresos extra.** Un trabajo puntual, un bono o un regalo se anotan desde
 **+**, con "Anotar un ingreso", y siguen el mismo flujo que un gasto: Revisar,
@@ -103,6 +121,13 @@ con `origen = formulario` y **no** se registran en `extracciones`. Ahí nadie
 leyó nada con el LLM, y contarlos subiría el acierto directo sin que el modelo
 haya acertado nada.
 
+Los que se escriben con palabras sí cuentan (`origen = palabras`). Cada lectura se
+registra **al leer**, sin confirmar, y pasa a confirmada al guardar: una que se
+abandona también queda en la medición. Si se corrigió algo lo calcula el servidor,
+comparando lo leído con lo guardado. Las lecturas que esperan el sí viven en
+memoria: si la app se reinicia justo ahí, el gasto se guarda igual, pero esa lectura
+queda como no confirmada.
+
 ## Cómo está hecha
 
 JavaScript sin framework ni compilación, en `src/family_expense_bot/app/static/`:
@@ -113,6 +138,7 @@ JavaScript sin framework ni compilación, en `src/family_expense_bot/app/static/
 | `estilos.css` | Colores, letra y piezas visuales |
 | `logica.mjs` | Montos en centavos, ritmo del mes, nombres y fechas. Sin pantalla |
 | `flujo.mjs` | Los pasos de ¿puedo?, de un gasto y de un ingreso. Sin pantalla |
+| `palabras.mjs` | El campo para escribir un gasto con tus palabras |
 | `red.mjs` | Las llamadas al servidor y qué decir cuando fallan. Sin pantalla |
 | `piezas.mjs` | Botones, iconos, teclado de montos, espera y animación |
 | `sueldo.mjs` | Mi sueldo y un bolsillo |

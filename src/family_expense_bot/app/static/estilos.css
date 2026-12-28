@@ -313,6 +313,18 @@ h1:focus { outline: none; }
 .titulo { margin: 16px 34px 8px; font-size: 16px; font-weight: 700; }
 .titulo + .casillas { flex: none; }
 
+/* Anotar con palabras. */
+.palabras { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 8px; margin-top: 12px; }
+.palabras .campo { margin: 0; }
+.palabras .entrada { min-height: 52px; }
+.palabras .principal { width: auto; min-width: 84px; padding: 0 16px; }
+.palabras .aviso { grid-column: 1 / -1; }
+.o-elige { margin: 18px 0 0; font-size: 16px; font-weight: 700; }
+.dudas { margin-top: 14px; padding: 4px 16px; border-radius: 22px; background: var(--bloque); }
+.dudas li { padding: 10px 0; }
+.dudas li + li { border-top: 2px solid var(--fondo); }
+.dudas p { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+
 /* Un paso: título, lo suyo y el botón abajo. */
 .paso { padding-bottom: 16px; }
 .paso > p, .centro p { font-weight: 600; overflow-wrap: anywhere; }

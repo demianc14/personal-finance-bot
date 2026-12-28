@@ -20,7 +20,9 @@ El repo cuenta una sola historia de producto: **captura verificada → conciliac
 - **Carreras y huecos de la auditoría (rama `fix-carreras-auditoria`, 15-nov):** las escrituras que leen antes de escribir (`--conciliar`, anular, editar, anular estado, reparar) abren con `BEGIN IMMEDIATE`; la auditoría usa LEFT JOIN y revisa monto, débito y ventana de fecha; editar un gasto sin tocar monto ni fecha hereda el par; `RepositorioConciliaciones.anular` y `--anular-par`. Detalle en `docs/conciliacion.md` y `docs/decisiones.md`.
 - **Ingesta endurecida (rama `fix-ingesta-endurecida`, 22-nov):** las cuentas salen de `cuentas` en `config/bancos.yaml` y una desconocida se rechaza; `guardar` vuelve a verificar con `BEGIN IMMEDIATE` (test de carrera); una tarjeta con más créditos que débitos se rechaza; la continuidad rota rechaza y un hueco avisa; `tope_filas` y `tope_monto` en el yaml; descripciones con caracteres de control se rechazan; el mensaje de encabezado no copia celdas; el bloque duplicado con 8.000 filas pasó de 16,8 s a menos de 1 s; `--importar-estado` muestra el resumen y solo guarda con `--confirmar`. El par que suma cero queda como límite. Detalle en `docs/conciliacion.md`. El titular de la cuenta va en otra PR.
 
-- **Mini App, etapa 1 (rama `mini-app-rosa`, 26-dic, sin mergear):** pantallas nuevas sobre las mismas reglas, sin cambios en la base. Detalle en `docs/mini-app.md` y `docs/decisiones.md`.
+- **Mini App, etapa 1 (PR #36, mergeada y desplegada el 27-dic):** pantallas nuevas sobre las mismas reglas, sin cambios en la base. Falta probarla en un celular dentro de Telegram y publicar la 2.0. Detalle en `docs/mini-app.md` y `docs/decisiones.md`.
+
+- **Mini App, 2.1 (rama `anotar-con-palabras`, 28-dic, sin mergear):** anotar con tus palabras en **+**, con el mismo `extraer` del chat. Probada con una IA falsa; falta una prueba con Gemini real desde la app.
 
 ### Qué sigue
 
@@ -110,7 +112,7 @@ Orden y versiones (27-dic). Los números de etapa son nombres: el estado de cuen
 
 Cada una pasa por su propio diseño antes de construirse. Posibilidad para más adelante, sin decidir: un chat sobre tu dinero, con números calculados por el código. Detalle en [`docs/decisiones.md`](docs/decisiones.md#versiones-hasta-dónde-llegó-cada-una-27-dic-2026).
 
-1. [ ] **Pantallas nuevas con lo que ya existe** (rama `mini-app-rosa`): Mi sueldo, un bolsillo, ¿puedo?, anotar, historial, editar y borrar. Hechas y con tests; falta probarlas en un celular dentro de Telegram y mergear.
+1. [ ] **Pantallas nuevas con lo que ya existe** (PR #36, mergeada el 27-dic): Mi sueldo, un bolsillo, ¿puedo?, anotar, historial, editar y borrar. Falta probarlas en un celular dentro de Telegram.
 2. [ ] **Tu sueldo:** primera vez, sueldo, día de pago y reparto propio, desde la app.
 3. [ ] **Tu tarjeta:** forma de pago de cada gasto, cuánto queda hasta el próximo sueldo después de pagarla y cuánto se puede ahorrar. Los números se escriben a mano.
 4. [ ] **Captura:** leer esos números de una imagen, siempre con confirmación. **DECIDE DEMIAN** (ver arriba).
