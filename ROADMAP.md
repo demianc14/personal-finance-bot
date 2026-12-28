@@ -22,7 +22,7 @@ El repo cuenta una sola historia de producto: **captura verificada → conciliac
 
 - **Mini App, etapa 1 (PR #36, mergeada y desplegada el 27-dic):** pantallas nuevas sobre las mismas reglas, sin cambios en la base. Falta probarla en un celular dentro de Telegram y publicar la 2.0. Detalle en `docs/mini-app.md` y `docs/decisiones.md`.
 
-- **Mini App, 2.1 (rama `anotar-con-palabras`, 28-dic, sin mergear):** anotar con tus palabras en **+**, con el mismo `extraer` del chat. Probada con una IA falsa; falta una prueba con Gemini real desde la app.
+- **Mini App, 2.1 (rama `anotar-con-palabras`, 28-dic, sin mergear):** anotar con tus palabras en **+**, con el mismo `extraer` del chat. Probada con una IA falsa y con 5 frases inventadas contra Gemini real (28-dic): las 5 bien leídas; una tardó 36 s y de ahí salió el tope de 25 s.
 
 ### Qué sigue
 

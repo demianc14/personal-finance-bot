@@ -1,15 +1,18 @@
 """Anotar con palabras en la Mini App. El LLM siempre es falso: ninguna prueba llama a Gemini."""
 
 import json
+import re
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from family_expense_bot.app import lecturas
+from family_expense_bot.app import api, lecturas
 from family_expense_bot.app.api import ServiciosApp, crear_app
 from family_expense_bot.extraction.gemini import CuotaAgotada, ErrorDelLLM
 from family_expense_bot.extraction.palabras import LARGO_MAXIMO_TEXTO, Propuesta, proponer
@@ -333,3 +336,24 @@ def test_las_lecturas_viejas_se_sueltan(
 def test_los_motivos_se_leen_bien_en_la_app(llm: LLMFalso) -> None:
     p = _propuesta(llm, "18 del almuerzo", confianza_monto="baja")
     assert p.dudas[0].motivo == "No estoy seguro del monto."
+
+
+def test_si_gemini_demora_no_se_espera_para_siempre(
+    armar: Callable[..., TestClient], extracciones: RepositorioExtracciones
+) -> None:
+    class Lento(LLMFalso):
+        def completar_json(self, prompt: str, schema: dict[str, object]) -> str:
+            time.sleep(0.3)
+            return super().completar_json(prompt, schema)
+
+    r = _leer(armar(cliente=Lento(), limite_lectura_s=0.02))
+    assert r.status_code == 503
+    assert "tardando" in r.json()["detail"]
+    assert _medidas(extracciones) == []
+
+
+def test_la_pantalla_espera_mas_que_el_servidor() -> None:
+    modulo = Path(api.__file__).parent / "static" / "palabras.mjs"
+    en_la_app = re.search(r"LIMITE_LECTURA = ([\d_]+);", modulo.read_text("utf-8"))
+    assert en_la_app is not None
+    assert int(en_la_app[1]) > api.LIMITE_LECTURA_S * 1000

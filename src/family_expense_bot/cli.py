@@ -544,8 +544,7 @@ def _reparar_integridad(confirmar: bool, settings: Settings) -> None:
 
 
 TIMEOUT_LECTURA_APP_MS = 12_000
-"""Por intento. Con los dos que hace el cliente cabe en lo que espera la pantalla
-(`LIMITE_LECTURA` en `palabras.mjs`)."""
+"""Corta una conexión callada. La espera total la limita `LIMITE_LECTURA_S` en `app/api.py`."""
 
 
 def _cliente_gemini(

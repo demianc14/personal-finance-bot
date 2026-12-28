@@ -6,7 +6,7 @@ import { deLectura } from "./flujo.mjs";
 import { avisar, aviso, boton, el } from "./piezas.mjs";
 import { SinRespuesta } from "./red.mjs";
 
-// Más que los dos intentos del servidor (TIMEOUT_LECTURA_APP_MS en cli.py).
+// Más que LIMITE_LECTURA_S en api.py: así llega el motivo que da el servidor.
 const LIMITE_LECTURA = 30_000;
 
 export function campoPalabras(camino) {

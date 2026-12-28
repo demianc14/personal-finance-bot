@@ -26,6 +26,7 @@ sirven sin identidad (un `<link>` o un `import` no pueden mandar el initData).
 import calendar
 import logging
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -82,6 +83,11 @@ log = logging.getLogger(__name__)
 ORIGEN = "formulario"
 ORIGEN_PALABRAS = "palabras"
 
+LIMITE_LECTURA_S = 25.0
+"""Lo que se espera a Gemini en total. El timeout del SDK no alcanza: es por cada
+silencio, no por la llamada entera (visto: 36 s con el timeout en 12). Tiene que ser
+menos que `LIMITE_LECTURA` en `palabras.mjs`, para que la persona lea el motivo."""
+
 CARPETA_ESTATICA = files("family_expense_bot.app").joinpath("static")
 TIPOS_ESTATICOS = {".css": "text/css", ".mjs": "text/javascript", ".woff2": "font/woff2"}
 """Lo único que `/static` entrega. El tipo se fija acá: el del sistema varía por máquina."""
@@ -114,6 +120,8 @@ class ServiciosApp:
     extracciones: RepositorioExtracciones | None = None
     """Para leer gastos escritos con palabras y medir esas lecturas. Si falta uno de
     los dos, la app no ofrece esa opción y el resto funciona igual."""
+
+    limite_lectura_s: float = LIMITE_LECTURA_S
 
     def __post_init__(self) -> None:
         validar_roles(self.taxonomia, self.usuarios, self.ingresos)
@@ -209,6 +217,7 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
     taxonomia = servicios.taxonomia
     etiquetas_bolsillo = {b.nombre: b.etiqueta for b in taxonomia.bolsillos}
     lecturas = Lecturas()
+    lectores = ThreadPoolExecutor(max_workers=4, thread_name_prefix="lectura")
 
     def identidad(authorization: Annotated[str | None, Header()] = None) -> Identidad:
         if not authorization or not authorization.startswith("tma "):
@@ -409,7 +418,15 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
         texto = leer_texto(cuerpo.texto)
         hoy = servicios.hoy()
         try:
-            gasto = extraer(texto, servicios.cliente, taxonomia, quien.rol, hoy)
+            # En otro hilo, para poder dejar de esperarlo. Si contesta tarde, se ignora.
+            gasto = lectores.submit(
+                extraer, texto, servicios.cliente, taxonomia, quien.rol, hoy
+            ).result(timeout=servicios.limite_lectura_s)
+        except TimeoutError as e:
+            log.warning("Gemini superó %s s al leer desde la app", servicios.limite_lectura_s)
+            raise HTTPException(
+                503, "Está tardando demasiado. Inténtalo de nuevo o usa los cuadros."
+            ) from e
         except CuotaAgotada as e:
             log.warning("Cuota de Gemini agotada al leer desde la Mini App")
             raise HTTPException(
