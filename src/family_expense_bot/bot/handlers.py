@@ -36,6 +36,7 @@ from telegram.ext import (
 )
 
 from family_expense_bot.bot import mensajes
+from family_expense_bot.dashboard.plan import Planes
 from family_expense_bot.dashboard.presupuesto import (
     alerta_tras_gasto,
     estado_tras_gasto,
@@ -54,6 +55,7 @@ from family_expense_bot.storage.repository import (
     RepositorioGastos,
     RepositorioIngresos,
 )
+from family_expense_bot.storage.sueldos import RepositorioSueldos
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +84,10 @@ class Servicios:
     timeout_s: float = TIMEOUT_EXTRACCION_S
 
     ingresos: Mapping[str, Decimal] = field(default_factory=lambda: MappingProxyType({}))
-    """Rol → ingreso mensual. Solo quien está acá tiene presupuesto."""
+    """Rol → ingreso mensual de `.env`. Vale mientras la persona no ponga su sueldo en la app."""
+
+    sueldos: RepositorioSueldos | None = None
+    """El sueldo y el reparto que la persona puso en la Mini App."""
 
     ingresos_extra: RepositorioIngresos | None = None
     """Los ingresos registrados en la Mini App: se suman al fijo en su mes."""
@@ -93,6 +98,11 @@ class Servicios:
     def __post_init__(self) -> None:
         # Falla al arrancar, no cuando esa persona escriba por primera vez.
         validar_roles(self.taxonomia, self.usuarios, self.ingresos)
+
+    @property
+    def planes(self) -> Planes:
+        """Cuánto entra y cómo se reparte cada mes. El bot y la app preguntan a lo mismo."""
+        return Planes(self.taxonomia, self.ingresos, self.sueldos)
 
 
 @dataclass(frozen=True)
@@ -282,7 +292,7 @@ async def responder_confirmacion(update: Update, context: ContextTypes.DEFAULT_T
 
 def _bolsillo(servicios: Servicios, gasto: GastoExtraido) -> str | None:
     """Etiqueta del bolsillo contra el que cuenta el gasto, si quien lo asume tiene presupuesto."""
-    if gasto.atribuido_a not in servicios.ingresos:
+    if servicios.planes.del_mes(gasto.atribuido_a, gasto.fecha or servicios.hoy()) is None:
         return None
     nombre = servicios.taxonomia.bolsillo_de(gasto.categoria, gasto.texto_original)
     etiquetas = {b.nombre: b.etiqueta for b in servicios.taxonomia.bolsillos}
@@ -304,19 +314,20 @@ def _tras_guardar(
 
     Un fallo acá no tapa el "Guardado": sale sin línea y sin alerta.
     """
-    ingreso = servicios.ingresos.get(registrado.atribuido_a)
-    if ingreso is None:
-        return None, None
     try:
+        plan = servicios.planes.del_mes(registrado.atribuido_a, registrado.fecha)
+        if plan is None:
+            return None, None
         desde, hasta = rango_del_mes(registrado.fecha.year, registrado.fecha.month)
         estado = estado_tras_gasto(
             servicios.repositorio.listar(desde=desde, hasta=hasta),
             servicios.taxonomia,
             registrado,
-            ingreso,
+            plan.fijo,
             _extra(
                 servicios, registrado.atribuido_a, registrado.fecha.year, registrado.fecha.month
             ),
+            plan.porcentajes,
         )
         alerta = alerta_tras_gasto(estado, registrado, servicios.taxonomia.alertas, hoy)
         return (
@@ -347,8 +358,8 @@ async def presupuesto(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     remitente = _rol(update, servicios)
     if remitente is None:
         return
-    ingreso = servicios.ingresos.get(remitente)
-    if ingreso is None:
+    plan = servicios.planes.del_mes(remitente, date.today())
+    if plan is None:
         await update.effective_message.reply_text(mensajes.sin_presupuesto())
         return
 
@@ -358,10 +369,11 @@ async def presupuesto(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         servicios.repositorio.listar(desde=desde, hasta=hasta),
         servicios.taxonomia,
         remitente,
-        ingreso,
+        plan.fijo,
         hoy.year,
         hoy.month,
         _extra(servicios, remitente, hoy.year, hoy.month),
+        plan.porcentajes,
     )
     await update.effective_message.reply_text(mensajes.presupuesto(resumen))
 
@@ -380,8 +392,8 @@ async def consultar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     remitente = _rol(update, servicios)
     if remitente is None:
         return
-    ingreso = servicios.ingresos.get(remitente)
-    if ingreso is None:
+    plan = servicios.planes.del_mes(remitente, date.today())
+    if plan is None:
         await mensaje.reply_text(mensajes.sin_presupuesto())
         return
     texto = " ".join(context.args or [])
@@ -403,10 +415,11 @@ async def consultar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         servicios.repositorio.listar(desde=desde, hasta=hasta),
         servicios.taxonomia,
         remitente,
-        ingreso,
+        plan.fijo,
         hoy.year,
         hoy.month,
         _extra(servicios, remitente, hoy.year, hoy.month),
+        plan.porcentajes,
     )
     bolsillo = servicios.taxonomia.bolsillo_de(gasto.categoria, gasto.texto_original)
     consulta = evaluar_gasto(resumen, servicios.taxonomia, bolsillo, gasto.monto, hoy)

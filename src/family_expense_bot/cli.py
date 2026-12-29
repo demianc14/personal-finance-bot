@@ -57,6 +57,7 @@ from family_expense_bot.storage.repository import (
     migrar,
     para_escribir,
 )
+from family_expense_bot.storage.sueldos import RepositorioSueldos
 
 
 def _configurar_logging() -> None:
@@ -283,6 +284,7 @@ def main() -> None:
             usuarios=settings.usuarios,
             ingresos=settings.ingresos,
             ingresos_extra=RepositorioIngresos(engine),
+            sueldos=RepositorioSueldos(engine),
         )
     except (ValueError, EsquemaDesactualizado) as e:
         # Errores de configuración: se explican en una línea, sin traceback.
@@ -304,6 +306,7 @@ def _levantar_app(settings: Settings, token: str, host: str, puerto: int) -> Non
         servicios = ServiciosApp(
             repositorio=RepositorioGastos(engine := crear_engine(settings.database_url)),
             ingresos_extra=RepositorioIngresos(engine),
+            sueldos=RepositorioSueldos(engine),
             taxonomia=cargar_taxonomia(),
             bot_token=token,
             usuarios=settings.usuarios,

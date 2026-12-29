@@ -138,6 +138,10 @@ def test_migrar_crea_los_indices_unicos_parciales(tmp_path: Path) -> None:
         "uq_estados_hash_vigente",
         "uq_conciliaciones_movimiento_vigente",
         "uq_conciliaciones_gasto_vigente",
+        "uq_perfiles_vigente",
+        "uq_sueldos_vigente",
+        "uq_sueldos_recibidos_vigente",
+        "uq_repartos_vigente",
     }
     assert all("UNIQUE" in s and "WHERE anulado_en IS NULL" in s for s in sql.values())
 

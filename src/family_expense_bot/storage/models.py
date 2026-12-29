@@ -1,4 +1,5 @@
-"""Esquema SQL. Solo gastos e ingresos ya confirmados por una persona.
+"""Esquema SQL. Solo lo que ya confirmó una persona: gastos, ingresos y su plan
+(nombre, sueldo, lo que le pagaron y su reparto).
 
 Las extracciones sin confirmar no llegan acá: viven en memoria mientras el bot
 espera la respuesta, y si se rechazan se descartan.
@@ -248,3 +249,93 @@ class Conciliacion(Base):
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)
     anulado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     motivo_anulacion: Mapped[str | None] = mapped_column(String(200), default=None)
+
+
+# --- el plan de cada persona: sueldo y reparto (Mini App 2.2) --------------
+
+
+def _vigencia(prefijo: str, *columnas: str) -> tuple[CheckConstraint, Index]:
+    """Anulación completa, y una sola fila vigente por `columnas`: el resto es historia."""
+    return (
+        CheckConstraint(
+            "(anulado_en IS NULL) = (motivo_anulacion IS NULL)",
+            name=f"{prefijo}_anulacion_completa",
+        ),
+        Index(f"uq_{prefijo}_vigente", *columnas, unique=True, sqlite_where=_VIGENTE),
+    )
+
+
+class DePersona(Base):
+    """Lo común a las tablas del plan. Nada se borra: cambiar algo anula la fila anterior."""
+
+    __abstract__ = True
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    persona: Mapped[str] = mapped_column(String(20))
+    creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_ahora)
+    anulado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    motivo_anulacion: Mapped[str | None] = mapped_column(String(200), default=None)
+
+
+class Perfil(DePersona):
+    """Cómo quiere la persona que la app la llame."""
+
+    __tablename__ = "perfiles"
+    __table_args__ = _vigencia("perfiles", "persona")
+
+    nombre: Mapped[str] = mapped_column(String(40))
+
+
+class Sueldo(DePersona):
+    """Lo que le pagan al mes y qué días, desde un mes en adelante."""
+
+    __tablename__ = "sueldos"
+    __table_args__ = (
+        CheckConstraint("monto_centavos > 0", name="sueldo_positivo"),
+        CheckConstraint("dia_1 BETWEEN 1 AND 31", name="sueldo_dia_1"),
+        CheckConstraint(
+            "dia_2 IS NULL OR (dia_2 > dia_1 AND dia_2 <= 31)", name="sueldo_dia_2_despues"
+        ),
+        *_vigencia("sueldos", "persona", "desde_mes"),
+    )
+
+    monto_centavos: Mapped[int]
+    """Lo de todo el mes. Con dos días de pago, cada uno trae la mitad."""
+    dia_1: Mapped[int]
+    dia_2: Mapped[int | None] = mapped_column(default=None)
+    desde_mes: Mapped[date] = mapped_column(Date)
+    """El día 1 del primer mes en que vale. No cambia los meses anteriores."""
+    configurado_el: Mapped[date] = mapped_column(Date)
+    """La fecha local en que se puso: no se pregunta por pagos de antes."""
+
+
+class SueldoRecibido(DePersona):
+    """Un pago que la persona confirmó, con el monto que de verdad llegó."""
+
+    __tablename__ = "sueldos_recibidos"
+    __table_args__ = (
+        CheckConstraint("monto_centavos > 0", name="recibido_positivo"),
+        CheckConstraint("pago BETWEEN 1 AND pagos AND pagos <= 2", name="recibido_pago_valido"),
+        *_vigencia("sueldos_recibidos", "persona", "mes", "pago", "pagos"),
+    )
+
+    mes: Mapped[date] = mapped_column(Date)
+    """El día 1 del mes para el que se reparte, que puede no ser el de `fecha`."""
+    pago: Mapped[int]
+    pagos: Mapped[int]
+    """Cuál de cuántos pagos del mes: el 1 de 2. Si la persona pasa de dos pagos a
+    uno, lo confirmado antes deja de contar en vez de sumarse mal."""
+    fecha: Mapped[date] = mapped_column(Date)
+    """El día de pago que se confirmó."""
+    monto_centavos: Mapped[int]
+
+
+class Reparto(DePersona):
+    """Cuánto va a cada bolsillo, en porcentaje, desde un mes en adelante."""
+
+    __tablename__ = "repartos"
+    __table_args__ = _vigencia("repartos", "persona", "desde_mes")
+
+    porcentajes: Mapped[str] = mapped_column(Text)
+    """JSON {bolsillo: porcentaje}. Los bolsillos son config, no columnas."""
+    desde_mes: Mapped[date] = mapped_column(Date)
