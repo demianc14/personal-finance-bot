@@ -1,7 +1,9 @@
 // El final de anotar: el detalle, la confirmación y lo guardado. Cada vista recibe el
 // `camino` (ver `camino.mjs`) y devuelve su nodo.
 
-import { cuerpo, diaMarcado, diceQue, esIngreso, nuevo, paraGuardar, puedeSerDelFondo } from "./flujo.mjs";
+import {
+  comoIngreso, cuerpo, diaMarcado, diceQue, esIngreso, motivoDe, nuevo, paraGuardar, puedeSerDelFondo,
+} from "./flujo.mjs";
 import { conDetalle, fechaLarga, humano, monto, SE_REPARTE, SIN_BOLSILLO, sinEmoji } from "./logica.mjs";
 import { avisar, aviso, boton, el, fila, numero, vibrar } from "./piezas.mjs";
 import { alFallar, unaVez } from "./red.mjs";
@@ -27,9 +29,11 @@ export function verDetalle(camino) {
 
   const fin = el("div", "fin");
   if (puedeSerDelFondo(estado, opciones)) fin.append(interruptorDelFondo(camino));
+  const motivo = motivoDe(estado, "fecha");
+  if (motivo) fin.append(el("p", "", motivo));
   const error = aviso();
-  const revisar = boton("principal", "Revisar", () => previsualizar(camino, vista, revisar, error));
-  fin.append(...campoDia(camino), error, revisar);
+  const seguir = boton("principal", "Revisar", () => previsualizar(camino, vista, seguir, error));
+  fin.append(...campoDia(camino), error, seguir);
   vista.append(fin);
   return vista;
 }
@@ -40,7 +44,7 @@ function cambiar(camino, vista, texto, accion) {
   return nodo;
 }
 
-function entrada(camino, campo, propiedades) {
+export function entrada(camino, campo, propiedades) {
   const nodo = Object.assign(el("input", "entrada"), {
     type: "text", autocomplete: "off", enterKeyHint: "done", value: camino.estado[campo], ...propiedades,
   });
@@ -51,7 +55,7 @@ function entrada(camino, campo, propiedades) {
   return nodo;
 }
 
-function rotulado(texto, nodo) {
+export function rotulado(texto, nodo) {
   const rotulo = el("label", "campo");
   rotulo.append(el("span", "", texto), nodo);
   return rotulo;
@@ -132,25 +136,31 @@ function campoDia(camino) {
   return [dias, rotulo];
 }
 
-/** No guarda nada. Si algo no cuadra se queda en el detalle, con todo lo escrito. */
-async function previsualizar(camino, vista, revisar, error) {
+/** Lo que se guardaría, revisado por el servidor. No guarda nada. */
+export async function revisar(ctx, estado) {
+  await ctx.refrescar(); // "Hoy" es el día en que se revisa, aunque la app lleve horas abierta.
+  const campos = cuerpo(estado, ctx.opciones);
+  if (!campos.fecha) throw new Error("Elige la fecha.");
+  const r = await ctx.api(`${ruta(estado)}/previsualizar`, campos);
+  return { campos, movimiento: r[estado.tipo], bolsillo: r.bolsillo };
+}
+
+/** Si algo no cuadra se queda en el detalle, con todo lo escrito. */
+async function previsualizar(camino, vista, seguir, error) {
   const { ctx, estado } = camino;
   error.textContent = "";
   // Quieto mientras se revisa: lo que se confirma es lo que está escrito.
   const campos = [...vista.querySelectorAll("input, button:not(.volver)")];
   for (const campo of campos) campo.disabled = true;
   try {
-    await ctx.refrescar(); // "Hoy" es el día en que se revisa, aunque la app lleve horas abierta.
-    const datos = cuerpo(estado, ctx.opciones);
-    if (!datos.fecha) throw new Error("Elige la fecha.");
-    const r = await ctx.api(`${ruta(estado)}/previsualizar`, datos);
+    const revision = await revisar(ctx, estado);
     if (!vista.isConnected) return; // Se fue a otra pantalla.
-    camino.revision = { campos: datos, movimiento: r[estado.tipo], bolsillo: r.bolsillo };
+    camino.revision = revision;
     camino.hacer({ t: "ir", vista: "confirmar" });
   } catch (e) {
     if (!vista.isConnected) return;
     for (const campo of campos) campo.disabled = false;
-    revisar.focus({ preventScroll: true });
+    seguir.focus({ preventScroll: true });
     avisar(error, e.message);
   }
 }
@@ -176,15 +186,42 @@ export function verConfirmar(camino) {
   const fecha = fila(filas, "Fecha", fechaLarga(movimiento.fecha, opciones.hoy));
   camino.refrescado = () => { fecha.textContent = fechaLarga(movimiento.fecha, camino.ctx.opciones.hoy); };
   vista.append(filas);
+  const dudas = estado.dudas.length ? porRevisar(camino) : null;
+  if (dudas) vista.append(dudas);
 
   const error = aviso();
   const corregir = boton("segundo", "Corregir", camino.volver);
   // Un solo `unaVez` por confirmación: un doble toque guarda una vez.
-  const si = boton("principal", "Sí, guardar", unaVez(() => guardar(camino, { si, corregir, error })));
+  const si = boton("principal", "Sí, guardar", unaVez(() => guardar(camino, { si, corregir, dudas, error })));
   const fin = el("div", "fin");
   fin.append(error, si, corregir);
   vista.append(fin);
   return vista;
+}
+
+// Qué se toca para resolver cada duda. "persona" solo se avisa: en la app todo es de quien la abre.
+const RESOLVER = {
+  monto: ["Cambiar el monto", (camino) => camino.hacer({ t: "ir", vista: "monto" })],
+  categoria: ["Cambiar la categoría", (camino) => camino.hacer({ t: "ir", vista: "categorias" })],
+  fecha: ["Cambiar la fecha", (camino) => camino.hacer({ t: "ir", vista: "detalle" })],
+  ingreso: ["Anotar un ingreso", ({ ctx, estado }) => ctx.abrirCamino(comoIngreso(estado))],
+};
+
+/** Las dudas de un gasto leído con palabras, cada una con lo que la resuelve. */
+function porRevisar(camino) {
+  const nodo = el("ul", "dudas");
+  nodo.setAttribute("aria-label", "Revisa antes de guardar");
+  for (const { campo, motivo } of camino.estado.dudas) {
+    const duda = el("li");
+    duda.append(el("p", "", motivo));
+    const [texto, accion] = RESOLVER[campo] ?? [];
+    if (texto) {
+      // Mientras se guarda no se va a ninguna parte.
+      duda.append(boton("cambiar", texto, () => { if (!camino.guardando) accion(camino); }));
+    }
+    nodo.append(duda);
+  }
+  return nodo;
 }
 
 function bajadaDeConfirmar({ ctx: { opciones }, estado, revision: { bolsillo } }) {
@@ -194,7 +231,7 @@ function bajadaDeConfirmar({ ctx: { opciones }, estado, revision: { bolsillo } }
   return bolsillo === "ninguno" ? SIN_BOLSILLO : `Sale de ${bolsillo}`;
 }
 
-async function guardar(camino, { si, corregir, error }) {
+async function guardar(camino, { si, corregir, dudas, error }) {
   const { ctx, estado, revision } = camino;
   camino.guardando = true;
   error.textContent = "";
@@ -211,6 +248,7 @@ async function guardar(camino, { si, corregir, error }) {
       camino.alHistorial = true;
       si.replaceWith(boton("principal", "Ver mi historial", () => ctx.ir("historial")));
       corregir.remove();
+      dudas?.remove(); // Desde ahí se podría guardar otra vez.
     }
     avisar(error, mensaje);
     vibrar("notificationOccurred", "error");

@@ -108,3 +108,13 @@ test("si lo que se cambia ya no existe, no se ofrece repetir", async () => {
     return true;
   });
 });
+
+test("una llamada lenta puede pedir más tiempo que las demás", async () => {
+  const lenta = async (_, { signal }) => {
+    await Promise.race([new Promise((r) => setTimeout(r, 20)), hastaQueCorten(signal)]);
+    return new Response("{}");
+  };
+  const api = crearApi("x", lenta, 5);
+  assert.deepEqual(await api("/api/gastos/leer", {}, 5000), {});
+  await assert.rejects(api("/api/gastos", {}), SinRespuesta);
+});

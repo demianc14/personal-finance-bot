@@ -3,10 +3,13 @@
 // en `flujo.mjs`. El veredicto lo da el servidor.
 
 import { verConfirmar, verDetalle, verListo } from "./detalle.mjs";
-import { atras, avanzar, casillas, cuerpo, efectoDelMonto, esIngreso, grupos, nuevo } from "./flujo.mjs";
+import {
+  atras, avanzar, casillas, cuerpo, efectoDelMonto, esIngreso, grupos, motivoDe, nuevo,
+} from "./flujo.mjs";
 import {
   centavos, enLista, escrito, humano, monto, plazo, usd, veredicto,
 } from "./logica.mjs";
+import { campoPalabras } from "./palabras.mjs";
 import { boton, crecer, el, numero, pedir, ponerNumero, sinToques, teclado, vibrar } from "./piezas.mjs";
 import { SinRespuesta } from "./red.mjs";
 import { verBolsillo } from "./sueldo.mjs";
@@ -136,10 +139,16 @@ function verSinPresupuesto(ctx, motivo) {
 function verMapa(camino) {
   const { ctx: { opciones }, estado } = camino;
   const consulta = estado.tipo === "puedo";
+  const conPalabras = !consulta && opciones.lee_texto;
   const vista = el("div", "vista");
   const cabeza = el("div", "cabeza dentro");
   if (!consulta) cabeza.append(boton("volver", "Atrás", camino.volver));
-  cabeza.append(el("h1", "", consulta ? "¿Puedo comprar esto?" : "¿De dónde sale?"));
+  if (conPalabras) {
+    cabeza.append(el("h1", "", "¿Qué gastaste?"), campoPalabras(camino));
+    cabeza.append(el("h2", "o-elige", "O elige de dónde sale"));
+  } else {
+    cabeza.append(el("h1", "", consulta ? "¿Puedo comprar esto?" : "¿De dónde sale?"));
+  }
 
   const cuadros = el("div", "bloque cuadros");
   for (const grupo of grupos(opciones, estado.tipo)) {
@@ -171,7 +180,7 @@ function verCategorias(camino) {
   const { ctx: { opciones }, estado } = camino;
   const todos = grupos(opciones, estado.tipo);
   // Al cambiar la categoría se ven todas: puede que la correcta sea de otro bolsillo.
-  const cambia = !esIngreso(estado) && (estado.antes || estado.reemplaza !== null);
+  const cambia = !esIngreso(estado) && (estado.antes || estado.reemplaza !== null || estado.leido);
   const grupo = todos.find((g) => g.bolsillo === estado.grupo) ?? todos[0];
 
   const vista = el("div", "vista");
@@ -180,6 +189,8 @@ function verCategorias(camino) {
   vista.append(cabeza);
   if (cambia) {
     cabeza.append(el("h1", "", "¿De dónde sale?"));
+    const motivo = motivoDe(estado, "categoria");
+    if (motivo) cabeza.append(el("p", "", motivo));
     for (const g of todos) vista.append(el("h2", "titulo", g.etiqueta), rejilla(camino, g));
     return vista;
   }
@@ -227,8 +238,10 @@ function verMonto(camino) {
   // Se cambia en su lugar: volver a dibujar movería el foco en cada tecla.
   const poner = () => {
     ponerNumero(cifra, escrito(camino.estado.monto));
-    queda.textContent = efectoDelMonto(camino.estado, camino.ctx.opciones, camino.presupuesto);
-    seguir.disabled = centavos(camino.estado.monto) === 0;
+    const vacio = centavos(camino.estado.monto) === 0;
+    queda.textContent = (vacio && motivoDe(camino.estado, "monto"))
+      || efectoDelMonto(camino.estado, camino.ctx.opciones, camino.presupuesto);
+    seguir.disabled = vacio;
   };
   camino.refrescado = poner;
   poner();

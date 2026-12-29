@@ -29,7 +29,7 @@ import threading
 import time
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -45,6 +45,7 @@ from family_expense_bot.extraction.categorias import cargar_taxonomia
 from family_expense_bot.extraction.schema import Confianza, GastoExtraido
 from family_expense_bot.storage.repository import (
     IngresoNuevo,
+    RepositorioExtracciones,
     RepositorioGastos,
     RepositorioIngresos,
     crear_engine,
@@ -73,6 +74,26 @@ class Datos:
     """Monto, categoría, descripción y día del mes."""
 
     ingreso: IngresoNuevo
+    leido: Mapping[str, str | None] = field(default_factory=dict)
+    """Lo que "lee" la IA falsa, siempre lo mismo. Las capturas nunca llaman a Gemini."""
+
+
+class IAFalsa:
+    def __init__(self, leido: Mapping[str, str | None]) -> None:
+        self._respuesta = {
+            "monto": "18",
+            "categoria": "comida_fuera",
+            "fecha": HOY.replace(day=HOY.day - 1).isoformat(),
+            "quien_paga": None,
+            "descripcion": "almuerzo",
+            "confianza_monto": "alta",
+            "confianza_categoria": "alta",
+            "confianza_fecha": "alta",
+            "confianza_quien_paga": "alta",
+        } | dict(leido)
+
+    def completar_json(self, prompt: str, schema: dict[str, object]) -> str:
+        return json.dumps(self._respuesta)
 
 
 SINTETICOS = Datos(
@@ -118,11 +139,21 @@ EXTREMOS = Datos(
         fecha=HOY,
         descripcion=LARGA[::-1],
     ),
+    leido={
+        "monto": "123456.78",
+        "descripcion": LARGA,
+        "confianza_monto": "baja",
+        "confianza_categoria": "baja",
+        "confianza_fecha": "baja",
+        "confianza_quien_paga": "baja",
+    },
 )
 
 # Escenas: qué se toca antes de la captura, y el título que confirma que se llegó.
 _A_ANOTAR = """
     await toca("Anotar"); await toca("Lujos"); await toca("Comida fuera"); await teclea("12.50");"""
+_CON_PALABRAS = """
+    await toca("Anotar"); await escribe("Escríbelo con tus palabras", "18 del almuerzo ayer");"""
 ESCENAS = {
     "sueldo": ("", "Hola, Demo"),
     "bolsillo": ('await toca("Lujos");', "Lujos"),
@@ -132,6 +163,7 @@ ESCENAS = {
     await teclea("45"); await toca("Ver si puedo");""",
         "Espera",
     ),
+    "palabras": (_CON_PALABRAS, "¿Qué gastaste?"),
     "anotar": (_A_ANOTAR, "Comida fuera"),
     "confirmar": (
         _A_ANOTAR
@@ -154,6 +186,14 @@ ESCENAS_EXTREMAS = {
     "confirmar": (
         _AL_MOVIMIENTO + 'await toca("Editar"); await toca("Revisar");',
         "¿Guardo los cambios?",
+    ),
+    "palabras": (_CON_PALABRAS, "¿Qué gastaste?"),
+    "leido": (
+        f"""
+    await toca("Anotar");
+    await escribe("Escríbelo con tus palabras", "me devolvieron 123456.78 {"x" * 250}");
+    await toca("Leer");""",
+        "¿Guardo este gasto?",
     ),
 }
 
@@ -270,6 +310,8 @@ def crear_demo(
             usuarios={ID_DEMO: "demian"},
             ingresos={"demian": datos.sueldo},
             hoy=lambda: HOY,
+            cliente=IAFalsa(datos.leido),
+            extracciones=RepositorioExtracciones(crear_engine(url)),
         )
     )
     app.state.medidas = {}

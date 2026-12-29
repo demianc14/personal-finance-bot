@@ -431,19 +431,29 @@ class RepositorioExtracciones:
     def __init__(self, engine: Engine) -> None:
         self._sesion, self._escritura = _sesiones(engine)
 
-    def registrar(self, gasto: GastoExtraido, confirmada: bool, corregida: bool = False) -> None:
+    def registrar(self, gasto: GastoExtraido, confirmada: bool, corregida: bool = False) -> int:
         """Registra las confianzas **originales** del LLM, aunque se haya corregido algo."""
+        fila = Extraccion(
+            confirmada=confirmada,
+            corregida=corregida,
+            tenia_monto=gasto.monto is not None,
+            confianza_monto=gasto.confianza_monto,
+            confianza_categoria=gasto.confianza_categoria,
+            confianza_fecha=gasto.confianza_fecha,
+            confianza_atribuido_a=gasto.confianza_atribuido_a,
+        )
         with self._escritura.begin() as sesion:
-            sesion.add(
-                Extraccion(
-                    confirmada=confirmada,
-                    corregida=corregida,
-                    tenia_monto=gasto.monto is not None,
-                    confianza_monto=gasto.confianza_monto,
-                    confianza_categoria=gasto.confianza_categoria,
-                    confianza_fecha=gasto.confianza_fecha,
-                    confianza_atribuido_a=gasto.confianza_atribuido_a,
-                )
+            sesion.add(fila)
+            sesion.flush()
+            return fila.id
+
+    def confirmar(self, id_extraccion: int, corregida: bool) -> None:
+        """La Mini App registra al leer, sin confirmar; el sí llega después."""
+        with self._escritura.begin() as sesion:
+            sesion.execute(
+                update(Extraccion)
+                .where(Extraccion.id == id_extraccion)
+                .values(confirmada=True, corregida=corregida)
             )
 
     def listar(self, desde: datetime, hasta: datetime) -> Sequence[Extraccion]:

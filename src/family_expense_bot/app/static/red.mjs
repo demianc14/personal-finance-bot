@@ -8,9 +8,9 @@ export class NoExiste extends Error {}
 
 const LIMITE = 20_000;
 
-/** `limite`: milisegundos para la respuesta entera, con su cuerpo. */
-export function crearApi(initData, fetch, limite = LIMITE) {
-  return async (ruta, cuerpo) => {
+/** `limite`: milisegundos para la respuesta entera, con su cuerpo. Una llamada puede traer el suyo. */
+export function crearApi(initData, fetch, limiteGeneral = LIMITE) {
+  return async (ruta, cuerpo, limite = limiteGeneral) => {
     const corte = new AbortController();
     const reloj = setTimeout(() => corte.abort(), limite);
     let r;

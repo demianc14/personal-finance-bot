@@ -16,6 +16,7 @@ from family_expense_bot.extraction.verificacion import monto_respaldado_por_text
 
 ANTIGUEDAD_MAXIMA = timedelta(days=365)
 NOTA_NO_ES_GASTO = "Parece una devolución o un ingreso, no un gasto. ¿Seguro que es un gasto?"
+NOTA_SIN_FECHA = "El mensaje no menciona fecha; se asume hoy."
 
 _COMO_SE_LLAMA = {
     "monto": "el monto",
@@ -198,7 +199,7 @@ def _verificar_fecha(
         notas.append(Nota(campo="fecha", texto=t))
 
     if respuesta.fecha is None:
-        nota("El mensaje no menciona fecha; se asume hoy.")
+        nota(NOTA_SIN_FECHA)
         return hoy, Confianza.MEDIA
 
     try:

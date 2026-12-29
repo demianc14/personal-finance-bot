@@ -53,11 +53,11 @@ finanzas de una sola persona.
 | [1.1](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.1-mini-app) | La primera Mini App personal: bolsillos, "¿puedo?" y un formulario. | Un gasto mal anotado no se corregía desde la app, y no se sabía cuánto fallaba el LLM. |
 | [1.2](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.2-conciliacion) | El LLM medido contra 104 mensajes, alertas, editar y borrar, ingresos extra y la base de la conciliación (CSV y el PDF de Pichincha). | Sabe cuánto queda del presupuesto, pero no cuándo cobro ni cuánto debo en la tarjeta: no responde si me alcanza hasta el próximo sueldo. La conciliación solo se usa por comandos. |
 | 2.0 | Las pantallas nuevas, organizadas alrededor del sueldo. | Las reglas y los datos son los de la 1.2: el sueldo sigue en `.env` y la tarjeta todavía no está. |
+| 2.1 (en revisión) | Anotar con tus palabras dentro de la app, con la misma verificación del chat. | Lee un gasto por vez, y solo gastos: un ingreso lo reconoce por unas pocas frases y se anota a mano. |
 
 **El alcance de la 2.** Que la app responda una pregunta: después de pagar la
-tarjeta, ¿me alcanza hasta el próximo sueldo? Para eso faltan anotar un gasto con
-tus palabras dentro de la app, el sueldo y la tarjeta en la app, y leer el estado de
-cuenta de la tarjeta. El orden está en el [roadmap](../ROADMAP.md#mini-app-por-etapas).
+tarjeta, ¿me alcanza hasta el próximo sueldo? Para eso faltan el
+sueldo y la tarjeta en la app, y leer el estado de cuenta de la tarjeta. El orden está en el [roadmap](../ROADMAP.md#mini-app-por-etapas).
 
 **El alcance de la 3: fuera de Telegram.** Una web para el celular, antes que una
 app de iOS. La real la abre solo su dueño, y cualquiera puede probar una demo con

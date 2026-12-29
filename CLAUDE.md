@@ -251,6 +251,7 @@ src/family_expense_bot/
   app/
     api.py               # Mini App (FastAPI): otra capa de I/O sobre el mismo núcleo
     auth.py              # valida el initData firmado de Telegram + allowlist
+    lecturas.py          # lo leído con palabras que espera el sí, en memoria
     static/              # la Mini App: JavaScript sin framework ni compilación
       index.html         # esqueleto: contenedor y menú
       estilos.css        # colores, letra y piezas visuales
@@ -270,6 +271,7 @@ src/family_expense_bot/
     gemini.py            # cliente de Gemini (reintentos, timeouts, cuota)
     verificacion.py      # el monto tiene que estar escrito en el mensaje
     formulario.py        # gastos del formulario de la Mini App, sin LLM
+    palabras.py          # un gasto escrito con palabras en la app: del parser al formulario
     categorias.py        # carga de la taxonomía desde el yaml
   storage/
     models.py            # esquema SQL (SQLAlchemy) de gastos confirmados

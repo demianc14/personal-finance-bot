@@ -5,6 +5,10 @@ mismas funciones que usa el bot: `resumen_presupuesto`, `evaluar_gasto` y
 `RepositorioGastos.guardar`. Lo único propio de la app es el formulario, que
 vive en `extraction/formulario.py` y se testea sin levantar esto.
 
+El LLM entra en una sola ruta, `/api/gastos/leer`: lee un texto con el mismo
+`extraer` del chat y devuelve una propuesta. No guarda el gasto; lo que se guarda
+pasa después por el formulario y por el sí de la persona.
+
 Editar y borrar solo tocan gastos que registró quien abre la app y que son
 suyos: un gasto de la etapa familiar atribuido a otra persona no aparece.
 Editar es anular y guardar otro (`RepositorioGastos.reemplazar`), así que el
@@ -22,6 +26,7 @@ sirven sin identidad (un `<link>` o un `import` no pueden mandar el initData).
 import calendar
 import logging
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -35,6 +40,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
 
 from family_expense_bot.app.auth import InitDataInvalido, validar_init_data
+from family_expense_bot.app.lecturas import Lectura, Lecturas
 from family_expense_bot.bot import mensajes
 from family_expense_bot.dashboard.presupuesto import (
     EstadoBolsillo,
@@ -59,11 +65,15 @@ from family_expense_bot.extraction.formulario import (
     leer_monto,
     leer_subcategoria,
 )
+from family_expense_bot.extraction.gemini import CuotaAgotada, ErrorDelLLM
+from family_expense_bot.extraction.palabras import fue_corregido, leer_texto, proponer
+from family_expense_bot.extraction.parser import ClienteLLM, ErrorDeExtraccion, extraer
 from family_expense_bot.extraction.schema import GastoExtraido
 from family_expense_bot.storage.repository import (
     GastoRegistrado,
     IngresoNuevo,
     IngresoRegistrado,
+    RepositorioExtracciones,
     RepositorioGastos,
     RepositorioIngresos,
 )
@@ -71,6 +81,12 @@ from family_expense_bot.storage.repository import (
 log = logging.getLogger(__name__)
 
 ORIGEN = "formulario"
+ORIGEN_PALABRAS = "palabras"
+
+LIMITE_LECTURA_S = 25.0
+"""Lo que se espera a Gemini en total. El timeout del SDK no alcanza: es por cada
+silencio, no por la llamada entera (visto: 36 s con el timeout en 12). Tiene que ser
+menos que `LIMITE_LECTURA` en `palabras.mjs`, para que la persona lea el motivo."""
 
 CARPETA_ESTATICA = files("family_expense_bot.app").joinpath("static")
 TIPOS_ESTATICOS = {".css": "text/css", ".mjs": "text/javascript", ".woff2": "font/woff2"}
@@ -83,7 +99,7 @@ def _ahora() -> datetime:
 
 @dataclass(frozen=True)
 class ServiciosApp:
-    """Todo lo que las rutas necesitan, inyectado. No hay LLM: la app no lo usa."""
+    """Todo lo que las rutas necesitan, inyectado."""
 
     repositorio: RepositorioGastos
     ingresos_extra: RepositorioIngresos
@@ -99,6 +115,13 @@ class ServiciosApp:
     ahora: Callable[[], datetime] = _ahora
     notificar: Callable[[int, str], None] | None = None
     """Manda un mensaje al chat de Telegram (ID, texto). None = la app no avisa."""
+
+    cliente: ClienteLLM | None = None
+    extracciones: RepositorioExtracciones | None = None
+    """Para leer gastos escritos con palabras y medir esas lecturas. Si falta uno de
+    los dos, la app no ofrece esa opción y el resto funciona igual."""
+
+    limite_lectura_s: float = LIMITE_LECTURA_S
 
     def __post_init__(self) -> None:
         validar_roles(self.taxonomia, self.usuarios, self.ingresos)
@@ -123,6 +146,15 @@ class Guardar(CamposFormulario):
 
     reemplaza: int | None = None
     """Si es una edición, el id del gasto que este reemplaza."""
+
+    lectura: str | None = None
+    """Si salió de `/api/gastos/leer`, la clave que devolvió. Solo sirve para medir."""
+
+
+class Texto(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    texto: str
 
 
 class GuardarIngreso(CamposIngreso):
@@ -184,6 +216,8 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
     app = FastAPI(title="family-expense-bot", docs_url=None, redoc_url=None, openapi_url=None)
     taxonomia = servicios.taxonomia
     etiquetas_bolsillo = {b.nombre: b.etiqueta for b in taxonomia.bolsillos}
+    lecturas = Lecturas()
+    lectores = ThreadPoolExecutor(max_workers=4, thread_name_prefix="lectura")
 
     def identidad(authorization: Annotated[str | None, Header()] = None) -> Identidad:
         if not authorization or not authorization.startswith("tma "):
@@ -284,6 +318,7 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
             "rol": quien.rol,
             "hoy": servicios.hoy().isoformat(),
             "tiene_presupuesto": quien.rol in servicios.ingresos,
+            "lee_texto": servicios.cliente is not None and servicios.extracciones is not None,
             "categorias": [
                 {
                     "nombre": c.nombre,
@@ -375,6 +410,51 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
             "alternativa": _estado(resultado.alternativa) if resultado.alternativa else None,
         }
 
+    @app.post("/api/gastos/leer")
+    def leer(cuerpo: Texto, quien: Quien) -> dict[str, Any]:
+        """Lee un gasto escrito con palabras. No lo guarda: devuelve qué revisar."""
+        if servicios.cliente is None or servicios.extracciones is None:
+            raise HTTPException(409, "Leer texto no está activado. Usa los cuadros.")
+        texto = leer_texto(cuerpo.texto)
+        hoy = servicios.hoy()
+        try:
+            # En otro hilo, para poder dejar de esperarlo. Si contesta tarde, se ignora.
+            gasto = lectores.submit(
+                extraer, texto, servicios.cliente, taxonomia, quien.rol, hoy
+            ).result(timeout=servicios.limite_lectura_s)
+        except TimeoutError as e:
+            log.warning("Gemini superó %s s al leer desde la app", servicios.limite_lectura_s)
+            raise HTTPException(
+                503, "Está tardando demasiado. Inténtalo de nuevo o usa los cuadros."
+            ) from e
+        except CuotaAgotada as e:
+            log.warning("Cuota de Gemini agotada al leer desde la Mini App")
+            raise HTTPException(
+                503, "Se acabó la cuota de lectura por ahora. Usa los cuadros."
+            ) from e
+        except ErrorDelLLM as e:
+            log.warning("Gemini falló al leer desde la Mini App: %s", e)
+            raise HTTPException(
+                503, "No pude leerlo ahora. Inténtalo de nuevo o usa los cuadros."
+            ) from e
+        except ErrorDeExtraccion as e:
+            # Sin el detalle: puede traer lo que escribió la persona.
+            log.warning("Gemini no respetó el contrato al leer desde la Mini App")
+            raise HTTPException(
+                422, "No entendí ese texto. Escríbelo de otra forma o usa los cuadros."
+            ) from e
+        clave: str | None = None
+        try:
+            # Se cuenta ya, sin confirmar: así las lecturas abandonadas también se miden.
+            id_extraccion = servicios.extracciones.registrar(gasto, confirmada=False)
+            clave = lecturas.agregar(Lectura(quien.id, gasto, id_extraccion))
+        except Exception:
+            log.exception("No se pudo registrar una lectura de la Mini App")
+        return {
+            "lectura": clave,
+            "gasto": proponer(gasto, taxonomia, hoy).model_dump(mode="json"),
+        }
+
     @app.post("/api/gastos/previsualizar")
     def previsualizar(campos: CamposFormulario, quien: Quien) -> dict[str, Any]:
         """Lo que se guardaría. No escribe nada: guardar exige el sí de la persona."""
@@ -387,6 +467,8 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
         # Se valida todo de nuevo: no se confía en lo que dijo el preview.
         gasto = armar_gasto(campos, quien.rol, taxonomia, servicios.hoy())
         subcategoria = leer_subcategoria(campos.subcategoria)
+        lectura = lecturas.ver(campos.lectura, quien.id)
+        corregido = lectura is not None and fue_corregido(lectura.gasto, gasto)
         viejo: GastoRegistrado | None = None
         if campos.reemplaza is not None:
             viejo = servicios.repositorio.obtener(campos.reemplaza)
@@ -395,7 +477,11 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
         try:
             if campos.reemplaza is None:
                 nuevo = servicios.repositorio.guardar(
-                    gasto, registrado_por=quien.id, origen=ORIGEN, subcategoria=subcategoria
+                    gasto,
+                    registrado_por=quien.id,
+                    corregido_manualmente=corregido,
+                    origen=ORIGEN_PALABRAS if lectura else ORIGEN,
+                    subcategoria=subcategoria,
                 )
             else:
                 reemplazo = servicios.repositorio.reemplazar(
@@ -413,7 +499,13 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
         except Exception as e:
             log.exception("Falló el guardado de un gasto confirmado desde la Mini App")
             raise HTTPException(500, "No pude guardar el gasto: no quedó registrado.") from e
-        # No se registra en `extracciones`: no hubo lectura del LLM que medir.
+        # Sin lectura del LLM no hay nada que medir en `extracciones`.
+        if campos.lectura and lectura and servicios.extracciones and campos.reemplaza is None:
+            lecturas.quitar(campos.lectura)
+            try:
+                servicios.extracciones.confirmar(lectura.id_extraccion, corregido)
+            except Exception:  # El gasto ya se guardó: eso es lo que se responde.
+                log.exception("No se pudo marcar una lectura como confirmada")
         linea, alerta = _tras_guardar(nuevo, viejo)
         if alerta is not None and servicios.notificar is not None:
             # Después de responder: el 201 no espera a Telegram, y si el envío
