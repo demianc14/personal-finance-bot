@@ -7,6 +7,7 @@ const ICONOS = {
   sueldo: "M4 7h15a1 1 0 0 1 1 1v11H5a1 1 0 0 1-1-1V7zM4 7l11-3v3M16 13h1",
   puedo: "M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM16 16l5 5",
   anotar: "M12 5v14M5 12h14",
+  menos: "M5 12h14",
   historial: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2",
   borrar: "M9 5h13v14H9L2 12zM13 9l6 6M19 9l-6 6",
 };

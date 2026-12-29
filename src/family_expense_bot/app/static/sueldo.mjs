@@ -5,6 +5,7 @@ import {
   aviso, centavos, fondoAlFinal, gastadoEn, humano, leyenda, mes, monto, nivel, numeroGrande, plazo, usd,
 } from "./logica.mjs";
 import { barra, boton, crecer, el, numero, pedir } from "./piezas.mjs";
+import { abrirReparto, abrirSueldo, pagoPorConfirmar, verDiaDePago } from "./plan.mjs";
 
 const MENU = { menu: "sueldo" };
 const AVISOS = { rapido: "Vas más rápido que el mes", pasado: "Te pasaste" };
@@ -16,8 +17,16 @@ export function verSueldo(ctx) {
     ctx.mostrar(sinSueldo(ctx), MENU);
     return Promise.resolve();
   }
-  return pedir(ctx, MENU, () => ctx.api("/api/presupuesto"), (datos) => mostrarSueldo(ctx, datos));
+  const pedido = () => Promise.all([ctx.api("/api/presupuesto"), verPlan(ctx)]);
+  return pedir(ctx, MENU, pedido, ([datos, plan]) => {
+    const pago = pagoPorConfirmar(ctx, plan);
+    if (pago) verDiaDePago(ctx, plan, pago);
+    else mostrarSueldo(ctx, datos);
+  });
 }
+
+/** Solo para saber si llegó un pago: si falla, Mi sueldo se ve igual. */
+const verPlan = (ctx) => (ctx.opciones.guarda_plan ? ctx.api("/api/plan").catch(() => null) : null);
 
 /** Un bolsillo con datos recién pedidos: para volver a él desde ¿puedo? o anotar. */
 export function verBolsillo(ctx, nombre) {
@@ -38,10 +47,9 @@ function sinSueldo(ctx) {
   const cabeza = el("div", "cabeza");
   cabeza.append(saludo(ctx));
   const bloque = el("div", "bloque vacio");
-  bloque.append(
-    el("p", "", "Falta configurar tu sueldo."),
-    boton("principal", "Anotar un gasto", () => ctx.ir("anotar")),
-  );
+  bloque.append(el("p", "", "Falta poner tu sueldo."));
+  if (ctx.opciones.guarda_plan) bloque.append(boton("principal", "Poner mi sueldo", () => abrirSueldo(ctx)));
+  else bloque.append(boton("principal", "Anotar un gasto", () => ctx.ir("anotar")));
   vista.append(cabeza, bloque);
   return vista;
 }
@@ -49,8 +57,11 @@ function sinSueldo(ctx) {
 function mostrarSueldo(ctx, datos) {
   const vista = el("div", "vista");
   const cabeza = el("div", "cabeza");
+  const arriba = el("div", "arriba");
+  arriba.append(saludo(ctx));
+  if (ctx.opciones.guarda_plan) arriba.append(boton("volver", "Repartir", () => abrirReparto(ctx)));
   cabeza.append(
-    saludo(ctx),
+    arriba,
     numero("strong", "total", numeroGrande(datos)),
     el("p", "", leyenda(datos)),
   );
