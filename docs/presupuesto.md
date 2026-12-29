@@ -30,14 +30,16 @@ INGRESOS_MENSUALES=demian:1200
   la Mini App (trabajo extra, bono, regalo…) se suman al fijo en el mes de su
   fecha, y se reparte la suma con los mismos porcentajes. Sin extras, el
   presupuesto es exactamente el de siempre. `/presupuesto` muestra el desglose:
-  "Ingreso: $1,350.00 ($1,200.00 fijo + $150.00 extra)". El fijo sigue siendo el
-  sueldo: cambiarlo es cambiar `.env`.
+  "Ingreso: $1,350.00 ($1,200.00 fijo + $150.00 extra)". El fijo es el
+  sueldo puesto en la Mini App o, si no hay, el de `.env`.
 
 - **El reparto es config.** Los bolsillos, sus porcentajes y qué categorías
   caen en cada uno viven en `config/categories.yaml`. Al cargar se valida que
   los porcentajes sumen 100, que ninguna categoría esté en dos bolsillos y que
   ningún marcador apunte a dos. El monto del ingreso no va ahí, porque el
   archivo es público.
+- **El sueldo y el reparto también se ponen en la app**, y ahí mandan sobre
+  `.env` y el yaml. Ver [Sueldo y reparto en la app](#sueldo-y-reparto-en-la-app).
 - **"Del fondo" se dice, no se deduce.** Un gasto cuenta contra el bolsillo de
   su categoría, salvo que el mensaje traiga un marcador de otro bolsillo ("30
   de un libro, del fondo"). Es la misma regla que para la casa: el código busca
@@ -134,9 +136,25 @@ imprevistos que normalmente no se toca, y acá el fondo personal sí se gasta, e
 cosas para uno mismo (cursos, metas). Volver al reparto original es cambiar
 cuatro porcentajes en `config/categories.yaml`; la validación exige que sumen 100.
 
-Limitaciones: el sueldo es fijo (si un mes cobras distinto, hay que cambiar
-`.env`; lo que cobres de más se puede registrar como ingreso extra), n8n no ve
-los ingresos extra, el ahorro no se registra (el bot no sabe si de verdad lo apartaste),
+## Sueldo y reparto en la app
+
+Desde la 2.2, `dashboard/plan.py` decide con qué sueldo y con qué porcentajes se
+hace el presupuesto. El bot y la app usan la misma cuenta.
+
+- **Lo puesto en la app manda.** Sin nada puesto, valen `INGRESOS_MENSUALES` y los
+  porcentajes de `config/categories.yaml`.
+- **Desde el día 25, lo que cambias y el sueldo que llega son para el mes
+  siguiente.** La excepción es la primera vez: si el mes en curso no tiene sueldo,
+  vale desde ese mismo mes.
+- **Con dos días de pago**, el monto mensual se parte en mitades, y cada una cuenta
+  para el mes que le toca según el día. En un mes más corto, el 31 es el último día.
+- **"Me pagaron otro monto" vale solo para ese mes.** El sueldo de siempre no cambia.
+- **Los meses pasados no cambian.** Cada sueldo y cada reparto guarda desde qué mes
+  vale, y lo anterior queda en la base.
+
+Limitaciones: n8n no ve el sueldo puesto en la app ni los ingresos extra (sigue con
+su `.env` y 30/30/20/20), la app no sabe si el sueldo llegó hasta que se lo dices,
+el ahorro no se registra (el bot no sabe si de verdad lo apartaste),
 y las categorías que no están en ningún bolsillo (`mesada`, y `otros` cuando
 no trae un `marcadores_otros`) se muestran aparte como "sin bolsillo" en vez de
 repartirse. En el chat, un gasto de `otros` sin frase sigue quedando ahí: el
