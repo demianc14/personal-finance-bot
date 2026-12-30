@@ -13,7 +13,7 @@ dependencies = [
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "pyyaml>=6",
-    "google-genai>=1.0",
+    "google-genai==3.12.0",  # fija: los reintentos y la dirección de la API cambian entre versiones
     "sqlalchemy>=2.0",
     "fastapi>=0.115",
     "uvicorn>=0.30",

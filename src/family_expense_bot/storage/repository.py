@@ -188,6 +188,12 @@ def _engine(url: str) -> Engine:
     return preparar_sqlite(create_engine(url))
 
 
+def _crear_tablas(conexion: Connection) -> list[str]:
+    antes = set(inspect(conexion).get_table_names())
+    Base.metadata.create_all(conexion)
+    return [t.name for t in Base.metadata.sorted_tables if t.name not in antes]
+
+
 def migrar(url: str) -> list[str]:
     """Lleva una base existente al esquema actual, sin tocar lo que ya tiene.
 
@@ -196,11 +202,9 @@ def migrar(url: str) -> list[str]:
     agregó: tablas por su nombre y columnas como `tabla.columna`.
     """
     engine = _engine(url)
-    antes = set(inspect(engine).get_table_names())
-    Base.metadata.create_all(engine)
-    agregadas = [t.name for t in Base.metadata.sorted_tables if t.name not in antes]
-    inspector = inspect(engine)
-    with engine.begin() as conexion:
+    with para_escribir(engine).begin() as conexion:
+        agregadas = _crear_tablas(conexion)
+        inspector = inspect(conexion)
         for columna, sentencia in MIGRACIONES.items():
             tabla, _, nombre = columna.partition(".")
             if nombre not in {c["name"] for c in inspector.get_columns(tabla)}:
@@ -211,8 +215,16 @@ def migrar(url: str) -> list[str]:
 
 
 def crear_engine(url: str) -> Engine:
+    """Abre la base y crea las tablas que falten.
+
+    El bot y la Mini App arrancan a la vez: las tablas se miran y se crean con el
+    candado de escritura tomado, para que el segundo las encuentre hechas. Si no
+    falta ninguna no se pide el candado, y arrancar no espera a quien escribe.
+    """
     engine = _engine(url)
-    Base.metadata.create_all(engine)
+    if {t.name for t in Base.metadata.sorted_tables} - set(inspect(engine).get_table_names()):
+        with para_escribir(engine).begin() as conexion:
+            _crear_tablas(conexion)
     verificar_esquema(engine)
     return engine
 

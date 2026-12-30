@@ -52,8 +52,8 @@ finanzas de una sola persona.
 | [1.0](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.0-bot-familiar) | El bot familiar: un gasto escrito como en un chat, verificado y confirmado. | Mis papás no usan Telegram y ya tenían su Excel. |
 | [1.1](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.1-mini-app) | La primera Mini App personal: bolsillos, "¿puedo?" y un formulario. | Un gasto mal anotado no se corregía desde la app, y no se sabía cuánto fallaba el LLM. |
 | [1.2](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.2-conciliacion) | El LLM medido contra 104 mensajes, alertas, editar y borrar, ingresos extra y la base de la conciliación (CSV y el PDF de Pichincha). | Sabe cuánto queda del presupuesto, pero no cuándo cobro ni cuánto debo en la tarjeta: no responde si me alcanza hasta el próximo sueldo. La conciliación solo se usa por comandos. |
-| 2.0 | Las pantallas nuevas, organizadas alrededor del sueldo. | Las reglas y los datos son los de la 1.2: el sueldo sigue en `.env` y la tarjeta todavía no está. |
-| 2.1 (en revisión) | Anotar con tus palabras dentro de la app, con la misma verificación del chat. | Lee un gasto por vez, y solo gastos: un ingreso lo reconoce por unas pocas frases y se anota a mano. |
+| [2.0](https://github.com/demianc14/personal-finance-bot/releases/tag/v2.0-pantallas-nuevas) | Las pantallas nuevas, organizadas alrededor del sueldo. | Las reglas y los datos son los de la 1.2: el sueldo sigue en `.env` y la tarjeta todavía no está. |
+| [2.1](https://github.com/demianc14/personal-finance-bot/releases/tag/v2.1-con-tus-palabras) | Anotar con tus palabras dentro de la app, con la misma verificación del chat. | Lee un gasto por vez, y solo gastos: un ingreso lo reconoce por unas pocas frases y se anota a mano. |
 
 **El alcance de la 2.** Que la app responda una pregunta: después de pagar la
 tarjeta, ¿me alcanza hasta el próximo sueldo? Para eso faltan el
