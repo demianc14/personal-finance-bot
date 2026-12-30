@@ -96,7 +96,9 @@ Detalle y mediciones en docs/decisiones.md; lo que no se debe deshacer:
 Presupuesto 30/30/20/20 por bolsillos, en Python y en n8n con paridad. Detalle
 en docs/presupuesto.md; lo que no se debe deshacer:
 
-- **El ingreso va en `.env`** (`INGRESOS_MENSUALES=rol:monto`), nunca en el repo.
+- **El ingreso nunca va en el repo.** Desde la 2.2 lo que se pone en la Mini App
+  (base local) manda; `INGRESOS_MENSUALES=rol:monto` en `.env` y los porcentajes del
+  yaml son el valor inicial. n8n sigue solo con `.env` y 30/30/20/20.
   Formato estricto (dígitos y hasta dos decimales), igual en las dos versiones.
 - **Ahorro se aparta, no se gasta**; el fondo personal sí se gasta.
 - **"Del fondo" nunca se deduce**: un marcador del yaml en el texto manda el
@@ -143,7 +145,7 @@ Pedidas por Demian; detalle en docs/mini-app.md y docs/decisiones.md:
 - **Editar = anular + crear** en una transacción (`reemplazar`); borrar = anular.
   Solo gastos que registró y son de quien abre la app.
 - **Ingresos extra** (tabla `ingresos`, categorías en `ingresos:` del yaml): se
-  **suman** al fijo de `.env` en su mes y se reparten 30/30/20/20. Sin categoría
+  **suman** al fijo en su mes y se reparten con los porcentajes de ese mes. Sin categoría
   "sueldo" (duplicaría el fijo). Mismo flujo que los gastos: revisar, sí, editar,
   borrar. `resumen_presupuesto(..., extra=0)` da lo de siempre: n8n no los ve.
 
@@ -160,6 +162,14 @@ Desde las pantallas nuevas (2026-12-26):
 - **Ahorro dice "Meta de ahorro"**, nunca que ya se apartó.
 - **Sin respuesta al guardar o borrar, no se ofrece repetir:** se dice que no se
   sabe y se manda al historial.
+
+El sueldo en la app (2026-12-29), en `dashboard/plan.py`; detalle en docs/presupuesto.md:
+
+- **Desde el día 25, lo que se cambia y el sueldo que llega son del mes siguiente**,
+  salvo que el mes en curso no tenga sueldo. Los meses pasados no cambian.
+- **"Otro monto" vale solo ese mes**; el sueldo de siempre no se toca.
+- **El reparto suma 100, de 5 en 5.** El servidor lo valida y calcula; la app solo
+  muestra cómo quedaría.
 
 ## Decisión de rumbo (resuelta 2026-12-26)
 
@@ -263,6 +273,8 @@ src/family_expense_bot/
       camino.mjs         # ¿puedo? y anotar, hasta el monto
       detalle.mjs        # detalle, confirmación y lo guardado
       historial.mjs      # lista, un movimiento y borrarlo
+      reparto.mjs        # el sueldo y su reparto, sin pantalla
+      plan.mjs           # primera vez, sueldo, reparto y día de pago
       app.mjs            # arranque, menú y botón Atrás de Telegram
       gabarito.woff2     # la letra; su licencia, en gabarito-OFL.md
   extraction/
@@ -276,10 +288,12 @@ src/family_expense_bot/
   storage/
     models.py            # esquema SQL (SQLAlchemy) de gastos confirmados
     repository.py        # persistencia, sin lógica de negocio
+    sueldos.py           # nombre, sueldo, pagos y reparto puestos en la app
     dinero.py            # montos en centavos
   dashboard/
     report.py            # agregaciones mensuales y reporte de calidad
     presupuesto.py       # bolsillos 30/30/20/20, "¿puedo?", alertas
+    plan.py              # qué sueldo y qué reparto valen cada mes, y los días de pago
   conciliacion/          # Fase G: ingesta y reglas de cruce hechas; vistas y Power BI, por construir
     contrato.py          # EstadoLeido, MovimientoLeido, Problema, EstadoRechazado
     bancos.py            # carga de config/bancos.yaml y reglas de movimientos.tipo

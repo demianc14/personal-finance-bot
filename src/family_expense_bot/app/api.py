@@ -15,7 +15,10 @@ Editar es anular y guardar otro (`RepositorioGastos.reemplazar`), así que el
 historial de qué cambió queda en la base.
 
 Los ingresos extra siguen las mismas reglas (revisar, "Sí, guardar", editar,
-borrar) y se suman al ingreso fijo del mes en el presupuesto.
+borrar) y se suman al sueldo del mes en el presupuesto.
+
+El sueldo, los días de pago y el reparto se leen y se guardan en `/api/plan`. Qué
+mes cambia y qué pago toca lo decide `dashboard/plan.py`, no estas rutas.
 
 Los montos viajan como texto con dos decimales, nunca como float.
 
@@ -42,6 +45,14 @@ from pydantic import BaseModel, ConfigDict
 from family_expense_bot.app.auth import InitDataInvalido, validar_init_data
 from family_expense_bot.app.lecturas import Lectura, Lecturas
 from family_expense_bot.bot import mensajes
+from family_expense_bot.dashboard.plan import (
+    Pago,
+    PlanCambio,
+    Planes,
+    PlanInvalido,
+    leer_dias,
+    leer_nombre,
+)
 from family_expense_bot.dashboard.presupuesto import (
     EstadoBolsillo,
     ResumenPresupuesto,
@@ -77,6 +88,7 @@ from family_expense_bot.storage.repository import (
     RepositorioGastos,
     RepositorioIngresos,
 )
+from family_expense_bot.storage.sueldos import RepositorioSueldos, SueldoFijo
 
 log = logging.getLogger(__name__)
 
@@ -111,6 +123,11 @@ class ServiciosApp:
     """La misma allowlist del bot: ID de Telegram → rol."""
 
     ingresos: Mapping[str, Decimal] = field(default_factory=lambda: MappingProxyType({}))
+    """El sueldo de `.env`: vale mientras la persona no ponga el suyo en la app."""
+
+    sueldos: RepositorioSueldos | None = None
+    """Dónde guarda la persona su nombre, sueldo y reparto. Sin él, la app no los ofrece."""
+
     hoy: Callable[[], date] = date.today
     ahora: Callable[[], datetime] = _ahora
     notificar: Callable[[int, str], None] | None = None
@@ -125,6 +142,11 @@ class ServiciosApp:
 
     def __post_init__(self) -> None:
         validar_roles(self.taxonomia, self.usuarios, self.ingresos)
+
+    @property
+    def planes(self) -> Planes:
+        """Cuánto entra y cómo se reparte cada mes. El bot y la app preguntan a lo mismo."""
+        return Planes(self.taxonomia, self.ingresos, self.sueldos)
 
 
 class Identidad(NamedTuple):
@@ -169,6 +191,41 @@ class Anular(BaseModel):
     """La persona tocó "Sí, borrar"."""
 
 
+class Nombre(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    nombre: str
+
+
+class CamposSueldo(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    monto: str
+    dias: list[int]
+
+
+class CamposRecibido(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    pago: int
+    pagos: int
+    monto: str
+
+
+class GuardarPlan(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    confirmado: Literal[True]
+    """La persona vio el reparto con sus montos y tocó "Usar este reparto"."""
+
+    mes: date
+    """El mes que vio en pantalla: si ya no es el que se cambiaría, no se guarda."""
+
+    porcentajes: dict[str, int]
+    sueldo: CamposSueldo | None = None
+    recibido: CamposRecibido | None = None
+
+
 HISTORIAL = 60
 """Cuántos gastos, y cuántos ingresos, muestra Historial. Para una persona son varias semanas."""
 
@@ -209,6 +266,16 @@ def _ingreso(ingreso: IngresoNuevo) -> dict[str, Any]:
         "subcategoria": ingreso.subcategoria,
         "fecha": ingreso.fecha.isoformat(),
         "descripcion": ingreso.descripcion,
+    }
+
+
+def _pago(pago: Pago) -> dict[str, Any]:
+    return {
+        "mes": pago.mes.isoformat(),
+        "pago": pago.pago,
+        "pagos": pago.pagos,
+        "fecha": pago.fecha.isoformat(),
+        "monto": _dinero(pago.monto),
     }
 
 
@@ -268,19 +335,20 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
         return extras_del_mes(servicios.ingresos_extra.listar(desde, hasta), rol, anio, mes)
 
     def resumen_del_mes(rol: str) -> ResumenPresupuesto:
-        ingreso = servicios.ingresos.get(rol)
-        if ingreso is None:
-            raise HTTPException(409, mensajes.sin_presupuesto())
         hoy = servicios.hoy()
+        plan = servicios.planes.del_mes(rol, hoy)
+        if plan is None:
+            raise HTTPException(409, mensajes.sin_presupuesto())
         desde, hasta = rango_del_mes(hoy.year, hoy.month)
         return resumen_presupuesto(
             servicios.repositorio.listar(desde=desde, hasta=hasta),
             taxonomia,
             rol,
-            ingreso,
+            plan.fijo,
             hoy.year,
             hoy.month,
             extra(rol, hoy.year, hoy.month),
+            plan.porcentajes,
         )
 
     def ingreso_propio(ingreso: IngresoRegistrado, quien: Identidad) -> bool:
@@ -293,6 +361,11 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
     @app.exception_handler(FormularioInvalido)
     async def _formulario_invalido(_: Request, e: FormularioInvalido) -> JSONResponse:
         return JSONResponse({"detail": str(e)}, status_code=422)
+
+    @app.exception_handler(PlanInvalido)
+    async def _plan_invalido(_: Request, e: PlanInvalido) -> JSONResponse:
+        codigo = 409 if isinstance(e, PlanCambio) else 422
+        return JSONResponse({"detail": str(e)}, status_code=codigo)
 
     @app.get("/", response_class=HTMLResponse)
     def pagina() -> HTMLResponse:
@@ -317,7 +390,10 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
         return {
             "rol": quien.rol,
             "hoy": servicios.hoy().isoformat(),
-            "tiene_presupuesto": quien.rol in servicios.ingresos,
+            "tiene_presupuesto": servicios.planes.del_mes(quien.rol, servicios.hoy()) is not None,
+            "guarda_plan": servicios.sueldos is not None,
+            # None = todavía no abre la app por primera vez.
+            "nombre": servicios.sueldos.nombre(quien.rol) if servicios.sueldos else None,
             "lee_texto": servicios.cliente is not None and servicios.extracciones is not None,
             "categorias": [
                 {
@@ -386,6 +462,75 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
             "sin_bolsillo": _dinero(resumen.sin_bolsillo),
             "categorias_sin_bolsillo": list(resumen.categorias_sin_bolsillo),
         }
+
+    # --- el plan: sueldo, días de pago y reparto -------------------------------------
+
+    def sueldos() -> RepositorioSueldos:
+        if servicios.sueldos is None:
+            raise HTTPException(409, "Guardar tu sueldo no está activado en esta app")
+        return servicios.sueldos
+
+    @app.post("/api/perfil")
+    def perfil(cuerpo: Nombre, quien: Quien) -> dict[str, Any]:
+        nombre = leer_nombre(cuerpo.nombre)
+        sueldos().guardar_nombre(quien.rol, nombre)
+        return {"nombre": nombre}
+
+    @app.get("/api/plan")
+    def ver_plan(quien: Quien) -> dict[str, Any]:
+        """Lo que cambiaría hoy (de qué mes y cómo está) y el pago por confirmar."""
+        sueldos()
+        hoy, planes = servicios.hoy(), servicios.planes
+        mes = planes.mes_a_repartir(quien.rol, hoy)
+        plan = planes.del_mes(quien.rol, mes)
+        puesto = planes.sueldo(quien.rol, mes)
+        pagos = planes.pagos(quien.rol, hoy)
+
+        def con_su_mes(pago: Pago) -> dict[str, Any]:
+            suyo = planes.del_mes(quien.rol, pago.mes)
+            assert suyo is not None
+            return _pago(pago) | {
+                # Lo demás de ese mes, para mostrar el reparto con el monto que se escriba.
+                "resto": _dinero(suyo.fijo - pago.monto),
+                "porcentajes": dict(suyo.porcentajes),
+            }
+
+        return {
+            "mes": mes.isoformat(),
+            "fijo": _dinero(plan.fijo) if plan else None,
+            "sueldo": (
+                {"monto": _dinero(puesto.monto), "dias": list(puesto.dias)} if puesto else None
+            ),
+            "porcentajes": dict(planes.porcentajes(quien.rol, mes)),
+            "bolsillos": [
+                {"nombre": b.nombre, "etiqueta": b.etiqueta, "se_gasta": b.se_gasta}
+                for b in taxonomia.bolsillos
+            ],
+            "pendiente": next((con_su_mes(p) for p in pagos if not p.confirmado), None),
+            "confirmado": next((con_su_mes(p) for p in reversed(pagos) if p.confirmado), None),
+        }
+
+    @app.post("/api/plan", status_code=201)
+    def guardar_plan(campos: GuardarPlan, quien: Quien) -> dict[str, Any]:
+        sueldos()
+        sueldo = recibido = None
+        if campos.sueldo:
+            sueldo = SueldoFijo(
+                monto=leer_monto(campos.sueldo.monto), dias=leer_dias(campos.sueldo.dias)
+            )
+        if campos.recibido:
+            pago = campos.recibido
+            recibido = (pago.pago, pago.pagos, leer_monto(pago.monto))
+        try:
+            plan = servicios.planes.guardar(
+                quien.rol, servicios.hoy(), campos.mes, campos.porcentajes, sueldo, recibido
+            )
+        except PlanInvalido:
+            raise
+        except Exception as e:
+            log.exception("Falló el guardado del plan desde la Mini App")
+            raise HTTPException(500, "No pude guardarlo: no cambié nada.") from e
+        return {"mes": campos.mes.isoformat(), "fijo": _dinero(plan.fijo)}
 
     @app.post("/api/puedo")
     def puedo(consulta: Consulta, quien: Quien) -> dict[str, Any]:
@@ -558,16 +703,17 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
 
     def _linea_de_ingreso(ingreso: IngresoRegistrado) -> str | None:
         """Cuánto queda el ingreso de ese mes. None si la persona no tiene presupuesto."""
-        fijo = servicios.ingresos.get(ingreso.persona)
-        if fijo is None:
+        plan = servicios.planes.del_mes(ingreso.persona, ingreso.fecha)
+        if plan is None:
             return None
-        total = fijo + extra(ingreso.persona, ingreso.fecha.year, ingreso.fecha.month)
+        total = plan.fijo + extra(ingreso.persona, ingreso.fecha.year, ingreso.fecha.month)
         mes = mensajes.MESES[ingreso.fecha.month - 1]
         return f"Tu ingreso de {mes} queda en ${total:,.2f} y se reparte en tus bolsillos."
 
     def _bolsillo(gasto: GastoExtraido) -> str | None:
         """Etiqueta del bolsillo contra el que cuenta, si quien lo asume tiene presupuesto."""
-        if gasto.atribuido_a not in servicios.ingresos:
+        dia = gasto.fecha or servicios.hoy()
+        if servicios.planes.del_mes(gasto.atribuido_a, dia) is None:
             return None
         nombre = taxonomia.bolsillo_de(gasto.categoria, gasto.texto_original)
         return etiquetas_bolsillo.get(nombre or "", "ninguno")
@@ -581,17 +727,18 @@ def crear_app(servicios: ServiciosApp) -> FastAPI:
         viejo: corregir una descripción no repite un aviso. Un fallo acá no tapa
         que el gasto sí se guardó.
         """
-        ingreso = servicios.ingresos.get(registrado.atribuido_a)
-        if ingreso is None:
-            return None, None
         try:
+            plan = servicios.planes.del_mes(registrado.atribuido_a, registrado.fecha)
+            if plan is None:
+                return None, None
             desde, hasta = rango_del_mes(registrado.fecha.year, registrado.fecha.month)
             estado = estado_tras_gasto(
                 servicios.repositorio.listar(desde=desde, hasta=hasta),
                 taxonomia,
                 registrado,
-                ingreso,
+                plan.fijo,
                 extra(registrado.atribuido_a, registrado.fecha.year, registrado.fecha.month),
+                plan.porcentajes,
             )
             alerta = alerta_tras_gasto(
                 estado,

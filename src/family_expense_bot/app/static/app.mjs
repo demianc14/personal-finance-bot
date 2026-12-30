@@ -5,6 +5,7 @@ import { abrirCamino } from "./camino.mjs";
 import { nuevo } from "./flujo.mjs";
 import { verHistorial } from "./historial.mjs";
 import { boton, el, icono, pedir } from "./piezas.mjs";
+import { verNombre } from "./plan.mjs";
 import { crearApi } from "./red.mjs";
 import { verSueldo } from "./sueldo.mjs";
 
@@ -36,7 +37,8 @@ const SECCIONES = {
 const ctx = {
   api: null,
   opciones: null,
-  nombre: "",
+  nombre: "", // El que eligió la persona o, antes de elegirlo, el de Telegram.
+  pospuestos: new Set(), // Pagos con "Todavía no me llega": se pregunta otra vez al abrir la app.
 
   /**
    * Cambia de pantalla. `menu` es la sección que se marca abajo (sin ella, el menú
@@ -78,6 +80,7 @@ const ctx = {
     if (pedido < ultimoAplicado) return;
     ultimoAplicado = pedido;
     ctx.opciones = opciones;
+    ctx.nombre = opciones.nombre ?? ctx.nombre;
     alRefrescar?.();
   },
 };
@@ -144,7 +147,8 @@ async function iniciar() {
   ctx.nombre = tg.initDataUnsafe?.user?.first_name ?? ""; // Solo para mostrar.
   armarMenu();
   await pedir(ctx, {}, ctx.refrescar, async () => {
-    await ctx.ir("sueldo");
+    if (ctx.opciones.guarda_plan && ctx.opciones.nombre === null) verNombre(ctx);
+    else await ctx.ir("sueldo");
     document.body.dataset.lista = "1";
   });
 }

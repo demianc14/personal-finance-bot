@@ -4,7 +4,7 @@
 
 ![La Mini App pantalla por pantalla, con datos inventados](img/mini-app.gif)
 
-![Mi sueldo, un bolsillo, ¿Puedo?, escribirlo con palabras, el monto de un gasto, la confirmación y el historial, lado a lado](img/mini-app.png)
+![Mi sueldo, un bolsillo, ¿Puedo?, escribirlo con palabras, el monto de un gasto, la confirmación, el historial y el reparto del sueldo, lado a lado](img/mini-app.png)
 
 Capturas generadas con `scripts/capturas.py`: la app real, sobre una base temporal con gastos inventados.
 
@@ -37,6 +37,20 @@ mismo bot. Abajo tiene un menú con cuatro botones:
   desde dónde pueden faltar. Al tocar un movimiento se ve completo, y desde ahí
   se **edita** o se **borra**. Un gasto cuya categoría ya no está activa solo se
   puede borrar.
+
+**Tu sueldo, dentro de la app.** La primera vez pregunta cómo te llamas (propone el
+nombre de Telegram) y qué quieres saber. Para repartir el sueldo pide cuánto te
+pagan al mes, uno o dos días de pago, y cuánto va a cada bolsillo, de 5 en 5 y
+sumando 100%. Después se cambia desde "Repartir", en Mi sueldo.
+
+- Antes de guardar dice desde qué mes vale. Desde el día 25, un cambio es para el
+  mes siguiente, igual que el sueldo que llega esos días.
+- El día de pago, al abrir la app, pregunta si llegó. Se reparte tal cual, o se
+  pone otro monto, que vale solo para ese mes. "Todavía no me llega" lo deja para
+  la próxima vez que se abra.
+- Si no pones nada, siguen valiendo el sueldo de `.env` y el reparto del yaml.
+
+Las reglas completas están en [Presupuesto](presupuesto.md#sueldo-y-reparto-en-la-app).
 
 **Qué dice el número grande.** Suma lo que queda en los bolsillos que se gastan
 (Necesarios, Lujos y Fondo personal) y resta los gastos sin bolsillo, como la
@@ -74,7 +88,7 @@ guarda sin "Sí, guardar".**
 **Ingresos extra.** Un trabajo puntual, un bono o un regalo se anotan desde
 **+**, con "Anotar un ingreso", y siguen el mismo flujo que un gasto: Revisar,
 "Sí, guardar", y después editar o borrar desde el historial. Se **suman al
-ingreso fijo** de `.env` en el mes de su fecha y se reparten 30/30/20/20 como
+ingreso fijo** en el mes de su fecha y se reparten con los mismos porcentajes que
 el sueldo, así que los bolsillos, "¿puedo?" y `/presupuesto` en el chat los
 ven. Las categorías viven en `config/categories.yaml` (`ingresos:`), y no hay
 "sueldo" a propósito: ya es el ingreso fijo, y registrarlo lo contaría dos
@@ -161,7 +175,7 @@ Abre `http://127.0.0.1:8792/demo/sueldo` en el navegador. Es la app real con un
 Telegram falso y una base temporal con gastos inventados: se puede anotar, editar
 y borrar, y al cerrarla no queda nada. Solo responde en esta máquina, y no lee
 `.env` ni la base real. En vez de `sueldo` se puede poner otra escena: `bolsillo`,
-`puedo`, `anotar`, `confirmar` o `historial`.
+`puedo`, `anotar`, `confirmar`, `historial` o `reparto`.
 
 Las capturas necesitan Pillow y Google Chrome:
 

@@ -248,8 +248,8 @@ def presupuesto(resumen: ResumenPresupuesto) -> str:
 
 def sin_presupuesto() -> str:
     return (
-        "No tengo tu ingreso mensual, así que no puedo armar tu presupuesto. "
-        "Quien mantiene el bot lo configura en INGRESOS_MENSUALES."
+        "No sé cuánto te pagan, así que no puedo armar tu presupuesto. "
+        "Ponlo en la app, en Mi sueldo."
     )
 
 

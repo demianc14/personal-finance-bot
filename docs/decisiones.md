@@ -54,10 +54,11 @@ finanzas de una sola persona.
 | [1.2](https://github.com/demianc14/personal-finance-bot/releases/tag/v1.2-conciliacion) | El LLM medido contra 104 mensajes, alertas, editar y borrar, ingresos extra y la base de la conciliación (CSV y el PDF de Pichincha). | Sabe cuánto queda del presupuesto, pero no cuándo cobro ni cuánto debo en la tarjeta: no responde si me alcanza hasta el próximo sueldo. La conciliación solo se usa por comandos. |
 | [2.0](https://github.com/demianc14/personal-finance-bot/releases/tag/v2.0-pantallas-nuevas) | Las pantallas nuevas, organizadas alrededor del sueldo. | Las reglas y los datos son los de la 1.2: el sueldo sigue en `.env` y la tarjeta todavía no está. |
 | [2.1](https://github.com/demianc14/personal-finance-bot/releases/tag/v2.1-con-tus-palabras) | Anotar con tus palabras dentro de la app, con la misma verificación del chat. | Lee un gasto por vez, y solo gastos: un ingreso lo reconoce por unas pocas frases y se anota a mano. |
+| 2.2 | El sueldo, los días de pago y el reparto se ponen en la app, y el día de pago pregunta si llegó. | Todavía no sabe cuánto debes en la tarjeta. n8n sigue con el sueldo de su `.env`. |
 
 **El alcance de la 2.** Que la app responda una pregunta: después de pagar la
-tarjeta, ¿me alcanza hasta el próximo sueldo? Para eso faltan el
-sueldo y la tarjeta en la app, y leer el estado de cuenta de la tarjeta. El orden está en el [roadmap](../ROADMAP.md#mini-app-por-etapas).
+tarjeta, ¿me alcanza hasta el próximo sueldo? El sueldo ya está en la app. Faltan
+la tarjeta y leer el estado de cuenta de la tarjeta. El orden está en el [roadmap](../ROADMAP.md#mini-app-por-etapas).
 
 **El alcance de la 3: fuera de Telegram.** Una web para el celular, antes que una
 app de iOS. La real la abre solo su dueño, y cualquiera puede probar una demo con
@@ -518,6 +519,25 @@ qué hace cada archivo está en [Mini App](mini-app.md).
 - **"No sé si se guardó" es una respuesta.** Si se corta la conexión o pasan 20
   segundos, el gasto puede haber quedado guardado. Ofrecer "Reintentar" ahí lo
   anotaría dos veces, así que la app lo dice y manda al historial.
+
+## El sueldo en la app (29-dic-2026)
+
+- **El sueldo pasa de `.env` a la base.** Cambiarlo pedía editar un archivo en la
+  Mac y reiniciar. La base tampoco se versiona, así que sigue sin salir de ahí.
+  `.env` queda como valor inicial: quien no ponga nada en la app no nota el cambio.
+- **Cada cambio guarda desde qué mes vale.** Con un solo valor, subir el sueldo en
+  enero habría cambiado el presupuesto de diciembre. Lo anterior queda con fecha de
+  anulación, como los gastos.
+- **El corte es el día 25.** Un sueldo que llega el 30 paga el mes que empieza. Es
+  una regla fija y se dice en la pantalla de los días, no algo que la app deduzca.
+- **El servidor vuelve a comprobar el mes y el pago.** Si la app quedó abierta desde
+  el mes anterior, guardar falla y lo dice, en vez de cambiar otro mes.
+- **Repetir este guardado sí es seguro.** Dejar dos veces el mismo reparto da lo
+  mismo, a diferencia de un gasto. Por eso acá, si se corta la conexión, se puede
+  volver a tocar el botón.
+- **La app calcula los centavos solo para mostrarlos.** `reparto.mjs` repite la
+  cuenta de `repartir` para que se vea mientras se mueve, con una prueba del mismo
+  caso en los dos lados. Lo que vale es lo que devuelve el servidor.
 
 ## Hosting
 

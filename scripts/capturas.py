@@ -29,7 +29,7 @@ import threading
 import time
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -41,6 +41,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from family_expense_bot.app.api import ServiciosApp, crear_app
+from family_expense_bot.dashboard.plan import Planes
 from family_expense_bot.extraction.categorias import cargar_taxonomia
 from family_expense_bot.extraction.schema import Confianza, GastoExtraido
 from family_expense_bot.storage.repository import (
@@ -50,6 +51,7 @@ from family_expense_bot.storage.repository import (
     RepositorioIngresos,
     crear_engine,
 )
+from family_expense_bot.storage.sueldos import RepositorioSueldos, SueldoFijo
 
 if TYPE_CHECKING:
     from PIL.Image import Image as Foto
@@ -76,6 +78,12 @@ class Datos:
     ingreso: IngresoNuevo
     leido: Mapping[str, str | None] = field(default_factory=dict)
     """Lo que "lee" la IA falsa, siempre lo mismo. Las capturas nunca llaman a Gemini."""
+
+    nombre: str | None = "Demo"
+    """None = la app se abre por primera vez, sin nombre ni sueldo puestos."""
+
+    dia_de_pago: int = HOY.day - 5
+    """Antes de hoy no hay pago por confirmar; si es hoy, la app pregunta."""
 
 
 class IAFalsa:
@@ -172,6 +180,7 @@ ESCENAS = {
         "¿Guardo este gasto?",
     ),
     "historial": ('await toca("Historial");', "Historial"),
+    "reparto": ('await toca("Repartir");', "Reparte tu sueldo de $1,200"),
 }
 
 # Van aparte, con los datos de `EXTREMOS` y fuera del README.
@@ -195,6 +204,37 @@ ESCENAS_EXTREMAS = {
     await toca("Leer");""",
         "¿Guardo este gasto?",
     ),
+}
+
+_NOMBRE_LARGO = "W" * 40
+_A_LOS_DIAS = """
+    await toca("Me llamo así"); await toca("Cómo repartir"); await teclea("999999.99");
+    await toca("Seguir"); await toca("30"); await toca("31");"""
+PRIMERA_VEZ = replace(EXTREMOS, nombre=None)
+ESCENAS_PRIMERA_VEZ = {
+    "nombre": ("", "¿Cómo te llamas?"),
+    "preguntas": (
+        f"""
+    await escribe("Tu nombre", "{_NOMBRE_LARGO}"); await toca("Me llamo así");""",
+        f"Hola, {_NOMBRE_LARGO}. ¿Qué quieres saber?",
+    ),
+    "cuanto": (
+        """
+    await toca("Me llamo así"); await toca("Cómo repartir"); await teclea("999999.99");""",
+        "¿Cuánto te pagan al mes?",
+    ),
+    "dias": (_A_LOS_DIAS, "¿Qué día te pagan?"),
+    "reparto_nuevo": (
+        _A_LOS_DIAS + 'await toca("Seguir"); await toca("Más Lujos");',
+        "Reparte tu sueldo de $999,999.99",
+    ),
+}
+DIA_DE_PAGO = replace(EXTREMOS, nombre=_NOMBRE_LARGO, dia_de_pago=HOY.day)
+ESCENAS_DE_PAGO = {
+    "pago": ("", f"{_NOMBRE_LARGO}, llegó tu sueldo"),
+    "otro_monto": ('await toca("Me pagaron otro monto");', "¿Cuánto te pagaron?"),
+    "pospuesto": ('await toca("Todavía no me llega");', f"Hola, {_NOMBRE_LARGO}"),
+    "listo": ('await toca("Repartirlo"); await toca("Usar este reparto");', "Listo"),
 }
 
 
@@ -301,14 +341,25 @@ def crear_demo(
     repo = _sembrar(url, datos.gastos)
     ingresos = RepositorioIngresos(crear_engine(url))
     ingresos.guardar(datos.ingreso, registrado_por=ID_DEMO)
+    taxonomia = cargar_taxonomia()
+    sueldos = RepositorioSueldos(crear_engine(url))
+    if datos.nombre is not None:
+        sueldos.guardar_nombre("demian", datos.nombre)
+        Planes(taxonomia, {}, sueldos).guardar(
+            "demian",
+            HOY,
+            HOY.replace(day=1),
+            {b.nombre: b.porcentaje for b in taxonomia.bolsillos},
+            SueldoFijo(monto=datos.sueldo, dias=(datos.dia_de_pago,)),
+        )
     app = crear_app(
         ServiciosApp(
             repositorio=repo,
             ingresos_extra=ingresos,
-            taxonomia=cargar_taxonomia(),
+            taxonomia=taxonomia,
             bot_token=TOKEN,
             usuarios={ID_DEMO: "demian"},
-            ingresos={"demian": datos.sueldo},
+            sueldos=sueldos,
             hoy=lambda: HOY,
             cliente=IAFalsa(datos.leido),
             extracciones=RepositorioExtracciones(crear_engine(url)),
@@ -415,7 +466,18 @@ def _fotografiar(
 
 def medir_extremos(carpeta: Path) -> None:
     """Montos y textos muy largos en el celular más angosto. Falla si algo se sale de lado."""
-    fotos, medidas = _fotografiar(EXTREMOS, ESCENAS_EXTREMAS, ANCHO_MINIMO)
+    # Las del plan guardan algo en el camino: cada una va con su propia base.
+    tandas = [
+        (EXTREMOS, ESCENAS_EXTREMAS),
+        *((PRIMERA_VEZ, {n: e}) for n, e in ESCENAS_PRIMERA_VEZ.items()),
+        *((DIA_DE_PAGO, {n: e}) for n, e in ESCENAS_DE_PAGO.items()),
+    ]
+    fotos: dict[str, Foto] = {}
+    medidas: dict[str, Any] = {}
+    with ThreadPoolExecutor(4) as hilos:
+        for nuevas, medido in hilos.map(lambda t: _fotografiar(*t, ANCHO_MINIMO), tandas):
+            fotos |= nuevas
+            medidas |= medido
     carpeta.mkdir(parents=True, exist_ok=True)
     for escena, foto in fotos.items():
         foto.save(carpeta / f"{escena}.png")

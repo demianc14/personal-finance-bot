@@ -1,14 +1,15 @@
 """Presupuesto mensual por bolsillos (30/30/20/20).
 
 Funciones puras sobre lo que devuelve el repositorio: nada de SQL ni de
-Telegram acá. El reparto vive en `config/categories.yaml`; el ingreso fijo de
-cada persona, en `.env` (INGRESOS_MENSUALES), porque es un dato personal. Los
-ingresos extra que se registran en la Mini App se suman al fijo en su mes, y la
-suma se reparte con los mismos porcentajes.
+Telegram acá. El sueldo y el reparto de cada mes los dice `dashboard/plan.py`: lo
+que la persona puso en la Mini App o, si no puso nada, INGRESOS_MENSUALES de
+`.env` y los porcentajes de `config/categories.yaml`. Los ingresos extra que
+se registran en la Mini App se suman al sueldo en su mes, y la suma se reparte
+con los mismos porcentajes.
 """
 
 import calendar
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
@@ -70,14 +71,24 @@ def repartir(ingreso: Decimal, bolsillos: Sequence[Bolsillo]) -> list[Decimal]:
     """Lo asignado a cada bolsillo, en centavos exactos: siempre suma el ingreso.
 
     Cada bolsillo recibe su porcentaje truncado al centavo; los centavos que
-    sobran del redondeo van, de a uno, a los primeros bolsillos. Sin esto,
-    1000.01 repartido en 30/30/20/20 no sumaría 1000.01.
+    sobran del redondeo van, de a uno, a los primeros bolsillos que reciben algo.
+    Sin esto, 1000.01 repartido en 30/30/20/20 no sumaría 1000.01.
     """
     total = a_centavos(ingreso)
     partes = [total * b.porcentaje // 100 for b in bolsillos]
+    reciben = [i for i, b in enumerate(bolsillos) if b.porcentaje > 0]
     for i in range(total - sum(partes)):
-        partes[i % len(partes)] += 1
+        partes[reciben[i % len(reciben)]] += 1
     return [a_decimal(p) for p in partes]
+
+
+def con_reparto(
+    bolsillos: Sequence[Bolsillo], porcentajes: Mapping[str, int] | None
+) -> Sequence[Bolsillo]:
+    """Los mismos bolsillos, en su orden, con los porcentajes de la persona."""
+    if porcentajes is None:
+        return bolsillos
+    return [b.model_copy(update={"porcentaje": porcentajes[b.nombre]}) for b in bolsillos]
 
 
 def extras_del_mes(
@@ -103,13 +114,16 @@ def resumen_presupuesto(
     anio: int,
     mes: int,
     extra: Decimal = Decimal(0),
+    porcentajes: Mapping[str, int] | None = None,
 ) -> ResumenPresupuesto:
     """Cuánto lleva gastado `persona` en cada bolsillo durante el mes.
 
     Solo cuentan los gastos atribuidos a esa persona (quien asume el costo), del
     mes pedido. `gastos` puede traer de más: se filtra acá. `ingreso` es el fijo
     y `extra`, lo registrado ese mes (`extras_del_mes`): se reparte la suma.
+    `porcentajes` es el reparto propio de la persona; sin él, el del yaml.
     """
+    bolsillos = con_reparto(taxonomia.bolsillos, porcentajes)
     ingreso = ingreso + extra
     desde, hasta = rango_del_mes(anio, mes)
     suyos = [g for g in gastos if g.atribuido_a == persona and desde <= g.fecha <= hasta]
@@ -125,7 +139,7 @@ def resumen_presupuesto(
         if bolsillo is None and gasto.categoria not in categorias_sueltas:
             categorias_sueltas.append(gasto.categoria)
 
-    asignados = repartir(ingreso, taxonomia.bolsillos)
+    asignados = repartir(ingreso, bolsillos)
     estados = tuple(
         EstadoBolsillo(
             nombre=b.nombre,
@@ -139,7 +153,7 @@ def resumen_presupuesto(
                 sorted(categorias.get(b.nombre, {}).items(), key=lambda c: (-c[1], c[0]))
             ),
         )
-        for b, asignado in zip(taxonomia.bolsillos, asignados, strict=True)
+        for b, asignado in zip(bolsillos, asignados, strict=True)
     )
     return ResumenPresupuesto(
         persona=persona,
@@ -159,10 +173,18 @@ def estado_tras_gasto(
     gasto: GastoRegistrado,
     ingreso: Decimal,
     extra: Decimal = Decimal(0),
+    porcentajes: Mapping[str, int] | None = None,
 ) -> EstadoBolsillo | None:
     """Cómo quedó, en el mes del gasto, el bolsillo contra el que cuenta. None si en ninguno."""
     resumen = resumen_presupuesto(
-        gastos, taxonomia, gasto.atribuido_a, ingreso, gasto.fecha.year, gasto.fecha.month, extra
+        gastos,
+        taxonomia,
+        gasto.atribuido_a,
+        ingreso,
+        gasto.fecha.year,
+        gasto.fecha.month,
+        extra,
+        porcentajes,
     )
     nombre = taxonomia.bolsillo_de(gasto.categoria, gasto.texto_original)
     return resumen.bolsillo(nombre) if nombre else None

@@ -11,6 +11,7 @@ import {
 } from "./logica.mjs";
 import { campoPalabras } from "./palabras.mjs";
 import { boton, crecer, el, numero, pedir, ponerNumero, sinToques, teclado, vibrar } from "./piezas.mjs";
+import { abrirSueldo } from "./plan.mjs";
 import { SinRespuesta } from "./red.mjs";
 import { verBolsillo } from "./sueldo.mjs";
 
@@ -129,7 +130,9 @@ function verSinPresupuesto(ctx, motivo) {
   const cabeza = el("div", "cabeza dentro");
   cabeza.append(el("h1", "", "¿Puedo comprar esto?"));
   const bloque = el("div", "bloque vacio");
-  bloque.append(el("p", "", motivo), boton("principal", "Anotar un gasto", () => ctx.ir("anotar")));
+  bloque.append(el("p", "", motivo));
+  if (ctx.opciones.guarda_plan) bloque.append(boton("principal", "Poner mi sueldo", () => abrirSueldo(ctx)));
+  else bloque.append(boton("principal", "Anotar un gasto", () => ctx.ir("anotar")));
   vista.append(cabeza, bloque);
   return vista;
 }
